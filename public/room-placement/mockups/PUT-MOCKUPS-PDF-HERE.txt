@@ -1,2 +1,0 @@
-Export the mockups canvas as a PDF and save it in this folder as mockups.pdf
-(the hub page links to /room-placement/mockups/mockups.pdf). Then delete this text file.
