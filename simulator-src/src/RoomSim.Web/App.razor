@@ -1,0 +1,44 @@
+@implements IDisposable
+@inject AppState S
+
+<header class="top">
+    <div class="top-in">
+        <div class="brand">
+            <h1>Exam room simulator</h1>
+            <span class="proto">Prototype · placeholder data</span>
+        </div>
+        <nav class="tabs" aria-label="Sections">
+            @foreach (var (key, label) in Tabs)
+            {
+                <button type="button" class="tab @(S.Tab == key ? "on" : "")" aria-current="@(S.Tab == key ? "page" : null)" @onclick="() => S.GoTo(key)">@label</button>
+            }
+        </nav>
+    </div>
+</header>
+<div class="scen-bar">
+    <span>Settings: <b>@S.ScenarioName</b> · @S.Config.Rooms.Count rooms · @S.Config.Teams.Count teams · @S.Config.Teams.Sum(t => t.Providers) providers</span>
+    <span class="ph-note">Every number here is invented for testing. Not findings about Nemours until real data replaces it.</span>
+</div>
+<main>
+    @switch (S.Tab)
+    {
+        case "scenarios": <ScenariosView /> break;
+        case "timelapse": <TimeLapse /> break;
+        case "reports": <ReportsView /> break;
+        case "rooms": <RoomsView /> break;
+        case "invest": <InvestView /> break;
+        case "settings": <SettingsView /> break;
+        case "about": <AboutView /> break;
+    }
+</main>
+
+@code {
+    static readonly (string, string)[] Tabs =
+    {
+        ("scenarios", "Scenarios"), ("rooms", "Rooms needed"), ("timelapse", "Time-lapse"), ("reports", "Reports"), ("invest", "Bang for buck"),
+        ("settings", "Settings"), ("about", "How it works"),
+    };
+    protected override void OnInitialized() => S.Changed += Refresh;
+    void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() => S.Changed -= Refresh;
+}

@@ -1,0 +1,199 @@
+@inject AppState S
+
+<section class="band">
+    <h2>Reports over many simulated days</h2>
+    <p class="sub">Every policy runs on the same generated days, so differences come from the policy rather than luck.</p>
+    <RunBar Running="running" Progress="progress" ProgressText="@($"Day {(int)(progress * days)} of {days}")" OnRun="Run"
+            Stale="@(r != null && S.ReportVersion != S.SettingsVersion)" RunLabel="@(r == null ? "Run report" : "Run again")">
+        <label class="ctl">Days to simulate <input type="number" min="5" max="500" @bind="days" /></label>
+        <label class="ctl">Random seed <input type="number" min="1" @bind="seed" /></label>
+    </RunBar>
+    @if (error != "") { <div class="warn">@error</div> }
+
+    @if (r is null)
+    {
+        <div class="empty">Run the report to see utilization, waits and the policy comparison. 40 days takes a few seconds.</div>
+    }
+    else
+    {
+        var best = r.ByPolicy.Values.MaxBy(s => s.RoomUtilMean)!;
+        var mag = r.ByPolicy.GetValueOrDefault(Policy.StaticPriority);
+        <h3 class="h3">Room utilization by policy</h3>
+        <p class="sub">Patient minutes in rooms ÷ scheduled clinic minutes (open to close, lunch excluded). @r.Days days, @r.ScenarioName.</p>
+        <div class="ubars">
+            <div class="uscale"><span style="left:0">0%</span><span style="left:25%">25%</span><span style="left:50%">50%</span><span style="left:75%">75%</span><span style="left:100%">100%</span></div>
+            @foreach (var s in r.ByPolicy.Values)
+            {
+                <div class="urow">
+                    <span class="ulbl">@PolicyInfo.Label(s.Policy)</span>
+                    <div class="utrack">
+                        <div class="utarget" title="Target 60–70%"></div>
+                        <div class="ubase" title="Measured baseline about 40% (sensor data)"></div>
+                        <div class="ufill" style="width:@Pct(s.RoomUtilMean);background:@AppState.PolicyColor(s.Policy)"></div>
+                    </div>
+                    <span class="uval">@s.RoomUtilMean.ToString("0%")</span>
+                </div>
+            }
+            <div class="ukey"><span><i class="k-target"></i>Target 60–70%</span><span><i class="k-base"></i>Measured baseline about 40% (sensor data)</span></div>
+        </div>
+        <p class="finding">
+            @if (best.RoomUtilMean - r.ByPolicy.Values.Min(s => s.RoomUtilMean) < 0.03)
+            {
+                <span>With these settings, utilization barely moves between policies (@r.ByPolicy.Values.Min(s => s.RoomUtilMean).ToString("0%") to @best.RoomUtilMean.ToString("0%")): room use is capped by how many patients are booked, not by how rooms are assigned. </span>
+            }
+            @if (mag != null && r.ByPolicy.TryGetValue(Policy.Lookahead, out var v2))
+            {
+                <span>The 90th percentile wait for a room goes from @mag.WaitRoomP90.ToString("0") min on the magnet board to @v2.WaitRoomP90.ToString("0") min with recommender v2. If utilization is below target, getting to 60–70% means fewer rooms for the same patients or more booked visits per room. The Rooms needed tab finds how few rooms each method needs to meet your wait and utilization targets, and how many providers the rooms can take.</span>
+            }
+        </p>
+
+        <h3 class="h3">Policy comparison</h3>
+        <div class="scroll">
+            <table class="tbl cmp">
+                <thead><tr><th>Measure (average per day)</th>@foreach (var s in r.ByPolicy.Values) { <th class="num"><i class="pdot" style="background:@AppState.PolicyColor(s.Policy)"></i>@PolicyInfo.Short(s.Policy)</th> }</tr></thead>
+                <tbody>
+                    @foreach (var m in Reports.Metrics)
+                    {
+                        var vals = r.ByPolicy.Values.Select(m.Get).ToList();
+                        double bestV = m.LowerIsBetter ? vals.Min() : vals.Max();
+                        bool spread = vals.Select(v => Reports.Fmt(v, m.Format)).Distinct().Count() > 1;
+                        <tr>
+                            <td title="@m.Help">@m.Label</td>
+                            @foreach (var v in vals)
+                            {
+                                <td class="num @(spread && Reports.Fmt(v, m.Format) == Reports.Fmt(bestV, m.Format) ? "best" : "")">@Reports.Fmt(v, m.Format)</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="muted small">Bold = best in the row. Hover a measure for its definition.</p>
+        <CopyButtons Label="summary CSV" FileName="room-sim-summary.csv" Text="() => Reports.SummaryCsv(r)" />
+
+        <h3 class="h3">Rooms with a patient by time of day (average day)</h3>
+        <LineChart Data="BusySeries()" XMin="open" XMax="busyEnd" YMin="0" YMax="r.RoomIds.Length"
+                   XTicks="HourTicks()" XFmt="v => AppState.HourLabel((int)v / 60)" YTicks="RoomTicks()"
+                   ValueFmt="Fmt.Rooms1" TipXFmt="Fmt.ClockAt" Bands="TargetBand()" HLines="CapLine()" XBands="LunchBand()"
+                   Title="Average rooms holding a patient through the day" />
+
+        <h3 class="h3">Utilization by room and hour</h3>
+        <div class="controls">
+            <label class="ctl">Policy
+                <select @bind="heatPolicy">
+                    @foreach (var p in r.ByPolicy.Keys) { <option value="@p">@PolicyInfo.Label(p)</option> }
+                </select>
+            </label>
+            <span class="heat-key"><span>0%</span><i></i><span>100%</span></span>
+        </div>
+        var hs = r.ByPolicy[heatPolicy];
+        <div class="scroll">
+            <table class="heat">
+                <thead><tr><th>Room</th>@for (int h = 0; h < r.HourCount; h++) { <th>@AppState.HourLabel(r.OpenHour + h)</th> }<th>Day</th></tr></thead>
+                <tbody>
+                    @for (int i = 0; i < r.RoomIds.Length; i++)
+                    {
+                        <tr>
+                            <th>@r.RoomIds[i]</th>
+                            @for (int h = 0; h < r.HourCount; h++)
+                            {
+                                double u = hs.RoomHourUtil[i, h];
+                                <td style="@Cell(u)" title="@r.RoomIds[i] at @AppState.HourLabel(r.OpenHour + h): @(double.IsNaN(u) ? "not scheduled" : u.ToString("0%"))">@(double.IsNaN(u) ? "" : (u * 100).ToString("0"))</td>
+                            }
+                            <td class="daycol" style="@Cell(hs.RoomUtil[i])">@((hs.RoomUtil[i] * 100).ToString("0"))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="muted small">Percent of each scheduled hour a patient was in the room. Blank = lunch.</p>
+
+        <h3 class="h3">Utilization by room, all policies</h3>
+        <div class="legend">@foreach (var s in r.ByPolicy.Values) { <span><i style="background:@AppState.PolicyColor(s.Policy)"></i>@PolicyInfo.Short(s.Policy)</span> }</div>
+        <div class="roombars">
+            @for (int i = 0; i < r.RoomIds.Length; i++)
+            {
+                <div class="rbrow">
+                    <span class="rblbl">@r.RoomIds[i] <small>@Owner(r.RoomIds[i])</small></span>
+                    <div class="rbbars">
+                        @foreach (var s in r.ByPolicy.Values)
+                        {
+                            <div class="rbbar" style="width:@Pct(s.RoomUtil[i]);background:@AppState.PolicyColor(s.Policy)" title="@PolicyInfo.Short(s.Policy): @s.RoomUtil[i].ToString("0%")"></div>
+                        }
+                    </div>
+                    <span class="rbval">@r.ByPolicy.Values.Min(s => s.RoomUtil[i]).ToString("0%")–@r.ByPolicy.Values.Max(s => s.RoomUtil[i]).ToString("0%")</span>
+                </div>
+            }
+        </div>
+
+        <h3 class="h3">Wait for a room by appointment hour (90th percentile)</h3>
+        <LineChart Data="WaitSeries()" XMin="r.OpenHour" XMax="r.OpenHour + r.HourCount - 1" YMin="0" YMax="WaitMax()"
+                   XTicks="Enumerable.Range(r.OpenHour, r.HourCount).Select(h => (double)h)" XFmt="v => AppState.HourLabel((int)Math.Round(v))"
+                   YTicks="WaitTicks()" ValueFmt="Fmt.Min0" Buckets="r.HourCount" YLabel="minutes"
+                   Title="90th percentile wait for a room by appointment hour" />
+    }
+</section>
+
+@code {
+    int days = 40, seed = 1;
+    bool running; double progress; string error = "";
+    Policy heatPolicy = Policy.StaticPriority;
+    RunResult? r => S.Report;
+    int open => S.Config.Clinic.OpenMin;
+    int busyEnd => S.Config.Clinic.CloseMin + 60;
+
+    async Task Run()
+    {
+        error = "";
+        var errs = S.Config.Validate();
+        if (errs.Count > 0) { error = string.Join(" ", errs); return; }
+        running = true; progress = 0;
+        try
+        {
+            var cfg = S.Config.Clone(); int ver = S.SettingsVersion;
+            var res = await Runner.RunManyAsync(cfg, Math.Clamp(days, 1, 500), seed, PolicyInfo.All,
+                async f => { progress = f; StateHasChanged(); await Task.Delay(1); }, default, S.ScenarioName);
+            S.Report = res; S.ReportVersion = ver;
+        }
+        catch (Exception ex) { error = "Run failed: " + ex.Message; }
+        running = false;
+    }
+
+    static string Pct(double v) => (Math.Clamp(v, 0, 1) * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+    static string Cell(double u)
+    {
+        if (double.IsNaN(u)) return "background:transparent";
+        u = Math.Clamp(u, 0, 1);
+        // single-hue blue ramp, light to dark
+        int r0 = 232, g0 = 241, b0 = 252, r1 = 11, g1 = 61, b1 = 145;
+        int R = (int)(r0 + (r1 - r0) * u), G = (int)(g0 + (g1 - g0) * u), B = (int)(b0 + (b1 - b0) * u);
+        return $"background:rgb({R},{G},{B});color:{(u > 0.4 ? "#fff" : "#1b2733")}";
+    }
+
+    string Owner(string id)
+    {
+        var t = S.Config.Teams.FirstOrDefault(t => t.OwnRooms.Contains(id));
+        return t == null ? "" : "team " + t.Name;
+    }
+
+    List<LineChart.Series> BusySeries() => r!.ByPolicy.Values.Select(s =>
+    {
+        var pts = new List<(double, double)>();
+        for (int m = open; m <= busyEnd; m += 5) { int k = m - open; pts.Add((m, k < s.BusyByMinute.Length ? s.BusyByMinute[k] : 0)); }
+        return new LineChart.Series(PolicyInfo.Short(s.Policy), AppState.PolicyColor(s.Policy), pts);
+    }).ToList();
+
+    List<LineChart.Series> WaitSeries() => r!.ByPolicy.Values.Select(s =>
+        new LineChart.Series(PolicyInfo.Short(s.Policy), AppState.PolicyColor(s.Policy),
+            s.WaitP90BySchedHour.Select((w, i) => ((double)(r.OpenHour + i), w)).ToList(), Markers: true)).ToList();
+
+    List<LineChart.Band> TargetBand() => new() { new(r!.RoomIds.Length * 0.6, r.RoomIds.Length * 0.7, "Target 60–70%") };
+    List<LineChart.HLine> CapLine() => new() { new(r!.RoomIds.Length, r.RoomIds.Length + " rooms") };
+    List<LineChart.XBand> LunchBand() => new() { new(S.Config.Clinic.LunchStartMin, S.Config.Clinic.LunchEndMin, "Lunch") };
+
+    double WaitMax() { var m = r!.ByPolicy.Values.SelectMany(s => s.WaitP90BySchedHour).Where(x => !double.IsNaN(x)).DefaultIfEmpty(10).Max(); return Math.Max(10, Math.Ceiling(m / 10) * 10); }
+    IEnumerable<double> WaitTicks() { double mx = WaitMax(), step = mx > 100 ? 30 : mx > 40 ? 20 : 10; for (double v = 0; v <= mx; v += step) yield return v; }
+    IEnumerable<double> HourTicks() { for (int h = (open + 59) / 60; h * 60 <= busyEnd; h++) yield return h * 60; }
+    IEnumerable<double> RoomTicks() { int n = r!.RoomIds.Length; int step = n > 20 ? 10 : 5; for (int i = 0; i <= n; i += step) yield return i; }
+}

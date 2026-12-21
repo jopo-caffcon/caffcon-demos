@@ -1,0 +1,136 @@
+@inject AppState S
+
+<section class="band">
+    <h2>Six situations, two ways of assigning rooms</h2>
+    <p class="sub">Each situation is a made-up clinic day. Open one to watch today's magnet board and recommender v2 handle the same patients side by side, or compare all six at once below. All data is placeholder.</p>
+
+    <div class="scen-grid">
+        @foreach (var s in Presets.Situations)
+        {
+            bool current = S.ScenarioKey == s.Key;
+            <article class="scen @(current ? "cur" : "")">
+                <div class="scen-num">@s.Number</div>
+                <h3>@s.Name</h3>
+                <p class="scen-what">@s.Description</p>
+                <p class="scen-watch"><b>What to watch:</b> @s.Watch</p>
+                <div class="scen-act">
+                    <button type="button" class="btn primary" @onclick="() => Watch(s)">Watch it</button>
+                    <button type="button" class="btn ghost" @onclick="() => S.LoadScenario(s.Key)" disabled="@current">@(current ? "Loaded" : "Load")</button>
+                </div>
+            </article>
+        }
+    </div>
+
+    <h3 class="h3">Compare all six</h3>
+    <p class="sub">Runs every situation on the same simulated days with the magnet board and recommender v2. All 20 rooms stay open here, so utilization barely changes between methods; the <a href="#" @onclick:preventDefault @onclick='() => S.GoTo("rooms")'>Rooms needed</a> tab shows how few rooms each method needs to meet your wait and utilization targets.</p>
+    <RunBar Running="running" Progress="progress" ProgressText="@label" OnRun="RunAll" RunLabel="@(S.ScenarioMatrix == null ? "Compare all six" : "Run again")">
+        <label class="ctl">Days per situation <input type="number" min="5" max="200" @bind="days" /></label>
+    </RunBar>
+    @if (error != "") { <div class="warn">@error</div> }
+
+    @if (S.ScenarioMatrix is { } m)
+    {
+        double maxWait = Math.Max(10, m.Values.Max(r => r.ByPolicy.Values.Max(p => p.WaitRoomP90)));
+        <div class="legend">
+            <span><i style="background:@AppState.PolicyColor(Policy.StaticPriority)"></i>Magnet board today</span>
+            <span><i style="background:@AppState.PolicyColor(Policy.Lookahead)"></i>Recommender v2</span>
+        </div>
+        <h4 class="h4">Wait for a room, 90th percentile (minutes)</h4>
+        <div class="pairs">
+            @foreach (var s in Presets.Situations.Where(x => m.ContainsKey(x.Key)))
+            {
+                var a = m[s.Key].ByPolicy[Policy.StaticPriority]; var b = m[s.Key].ByPolicy[Policy.Lookahead];
+                <div class="pair">
+                    <span class="pair-lbl">@s.Number. @s.Name</span>
+                    <div class="pair-bars">
+                        <div class="pb" style="width:@W(a.WaitRoomP90, maxWait);background:@AppState.PolicyColor(Policy.StaticPriority)" title="Magnet board: @a.WaitRoomP90.ToString("0") min"></div>
+                        <div class="pb" style="width:@W(b.WaitRoomP90, maxWait);background:@AppState.PolicyColor(Policy.Lookahead)" title="Recommender v2: @b.WaitRoomP90.ToString("0") min"></div>
+                    </div>
+                    <span class="pair-val">@a.WaitRoomP90.ToString("0") → @b.WaitRoomP90.ToString("0")</span>
+                </div>
+            }
+        </div>
+
+        <div class="scroll">
+            <table class="tbl">
+                <thead>
+                    <tr><th rowspan="2">Situation</th><th class="num grp" colspan="2">Utilization</th><th class="num grp" colspan="2">p90 wait for a room (min)</th><th class="num grp" colspan="2">Special-equipment patient blocked (min)</th><th class="num grp" colspan="2">Last out after close (min)</th><th class="num" rowspan="2">Visits / day</th></tr>
+                    <tr><th class="num">Magnet</th><th class="num">v2</th><th class="num">Magnet</th><th class="num">v2</th><th class="num">Magnet</th><th class="num">v2</th><th class="num">Magnet</th><th class="num">v2</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Presets.Situations.Where(x => m.ContainsKey(x.Key)))
+                    {
+                        var a = m[s.Key].ByPolicy[Policy.StaticPriority]; var b = m[s.Key].ByPolicy[Policy.Lookahead];
+                        <tr>
+                            <td><b>@s.Number.</b> @s.Name</td>
+                            <td class="num">@a.RoomUtilMean.ToString("0%")</td><td class="num">@b.RoomUtilMean.ToString("0%")</td>
+                            <td class="num">@a.WaitRoomP90.ToString("0")</td><td class="num"><b>@b.WaitRoomP90.ToString("0")</b></td>
+                            <td class="num">@a.SpecialRoomBlockedMin.ToString("0")</td><td class="num"><b>@b.SpecialRoomBlockedMin.ToString("0")</b></td>
+                            <td class="num">@a.LastOutAfterClose.ToString("0")</td><td class="num"><b>@b.LastOutAfterClose.ToString("0")</b></td>
+                            <td class="num">@b.Visits.ToString("0")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="muted small">@S.ScenarioMatrixDays simulated days per situation, same days for both policies. Utilization = patient minutes in rooms ÷ scheduled clinic minutes, lunch excluded, rooms in service only. Placeholder data: patterns, not findings.</p>
+        <p class="finding">@Takeaway(m)</p>
+        <CopyButtons Label="table CSV" FileName="room-sim-situations.csv" Text="() => Csv(m)" />
+    }
+</section>
+
+@code {
+    int days = 30; bool running; double progress; string label = "", error = "";
+
+    void Watch(Presets.Scenario s)
+    {
+        S.PendingFocus = s.Focus;
+        if (S.ScenarioKey != s.Key) S.LoadScenario(s.Key);
+        S.GoTo("timelapse");
+    }
+
+    async Task RunAll()
+    {
+        error = ""; running = true; progress = 0;
+        try
+        {
+            var list = Presets.Situations.ToList();
+            var res = new Dictionary<string, RunResult>();
+            int n = Math.Clamp(days, 1, 200);
+            for (int i = 0; i < list.Count; i++)
+            {
+                var cfg = Presets.Baseline(); list[i].Apply(cfg);
+                int k = i;
+                label = list[i].Name;
+                res[list[i].Key] = await Runner.RunManyAsync(cfg, n, 1, new[] { Policy.StaticPriority, Policy.Lookahead },
+                    async f => { progress = (k + f) / list.Count; StateHasChanged(); await Task.Delay(1); }, default, list[i].Name);
+            }
+            S.ScenarioMatrix = res; S.ScenarioMatrixDays = n;
+        }
+        catch (Exception ex) { error = "Run failed: " + ex.Message; }
+        running = false;
+    }
+
+    static string W(double v, double max) => (Math.Clamp(v / max, 0, 1) * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+    static string Takeaway(Dictionary<string, RunResult> m)
+    {
+        var rows = Presets.Situations.Where(s => m.ContainsKey(s.Key))
+            .Select(s => (s, a: m[s.Key].ByPolicy[Policy.StaticPriority], b: m[s.Key].ByPolicy[Policy.Lookahead])).ToList();
+        int better = rows.Count(r => r.b.WaitRoomP90 < r.a.WaitRoomP90);
+        var worst = rows.MaxBy(r => r.b.WaitRoomP90);
+        var lowUtil = rows.MinBy(r => r.b.RoomUtilMean);
+        return $"Recommender v2 cuts the 90th percentile wait in {better} of {rows.Count} situations. The hardest situation for both is {worst.s.Name.ToLowerInvariant()} " +
+               $"({worst.a.WaitRoomP90:0} vs {worst.b.WaitRoomP90:0} min), where the fix is equipment or rooms, not assignment. " +
+               $"Utilization barely changes with policy; it is lowest on the {lowUtil.s.Name.ToLowerInvariant()} ({lowUtil.b.RoomUtilMean:0%}), which is a scheduling problem.";
+    }
+
+    static string Csv(Dictionary<string, RunResult> m)
+    {
+        var sb = new System.Text.StringBuilder("situation,policy,utilization,p90_wait_min,special_blocked_min,last_out_after_close_min,visits_per_day\n");
+        foreach (var s in Presets.Situations.Where(x => m.ContainsKey(x.Key)))
+            foreach (var (pol, p) in m[s.Key].ByPolicy)
+                sb.AppendLine($"\"{s.Name}\",{PolicyInfo.Short(pol)},{p.RoomUtilMean:0.###},{p.WaitRoomP90:0.#},{p.SpecialRoomBlockedMin:0.#},{p.LastOutAfterClose:0.#},{p.Visits:0.#}");
+        return sb.ToString();
+    }
+}

@@ -1,0 +1,55 @@
+<section class="band about">
+    <h2>How the simulator works</h2>
+    <p>The simulator generates realistic but invented clinic days, then runs each room assignment policy on the <b>same</b> days. Differences in the results come from the policy, not from luck.</p>
+
+    <h3 class="h3">Policies compared</h3>
+    <table class="tbl stack">
+        <thead><tr><th>Policy</th><th>How it picks a room</th></tr></thead>
+        <tbody>
+            @foreach (var p in PolicyInfo.All)
+            {
+                <tr><td><i class="pdot" style="background:@AppState.PolicyColor(p)"></i><b>@PolicyInfo.Label(p)</b></td><td>@PolicyInfo.Describe(p)</td></tr>
+            }
+        </tbody>
+    </table>
+
+    <h3 class="h3">What a simulated day includes</h3>
+    <ul>
+        <li>Providers working morning and/or afternoon sessions, with some out for the day.</li>
+        <li>Appointment slots booked at a rate that varies by day; patients early, on time, late, or no-show; walk-ins through the day.</li>
+        <li>Visit lengths that vary per visit, plus days when everything runs long.</li>
+        <li>Providers pulled away (emergencies) for part of a session.</li>
+        <li>Patients who need a large room, and visit types that need special equipment (procedure chair, scope).</li>
+        <li>Room cleaning between visits, and up to 2 patients roomed ahead of each provider (adjustable).</li>
+        <li>Optional disruptions used by the six situations: a walk-in surge window, a provider who starts late, and rooms closed for the day.</li>
+    </ul>
+
+    <h3 class="h3">Definitions</h3>
+    <ul>
+        <li><b>Room utilization</b> = minutes a patient is in the room ÷ scheduled clinic minutes (open to close, lunch and closed time excluded). This is the project's definition; the measured baseline is about 40% (sensor data) and the target is 60–70%.</li>
+        <li><b>Wait for a room</b> runs from the later of arrival and appointment time until the patient is roomed. Early arrivals are not counted as waiting.</li>
+        @foreach (var m in Reports.Metrics.Skip(4))
+        {
+            <li><b>@m.Label</b>: @m.Help</li>
+        }
+    </ul>
+
+    <h3 class="h3">Why utilization barely moves with placement alone</h3>
+    <p>Utilization is patient minutes in a room divided by the scheduled hours of the rooms in service. A better placement method shortens waits, but the same patients spend the same minutes in rooms, so with every room open the number hardly changes. It rises only when the slack is used: the same patients in fewer rooms (the <b>Rooms needed</b> tab), or more visits in the same rooms (the "More providers" section of the same tab). Better placement is what keeps waits acceptable while that happens. The Rooms needed tab turns this into two targets: the wait target sets the fewest rooms a method can run with, and the utilization target sets the most. Room counts in between are "satisfactory".</p>
+
+    <h3 class="h3">Where the recommender helps, and where it can't</h3>
+    <p>In this model the magnet board knows instantly and perfectly which rooms are free. With identical exam rooms and perfect information, "take any free room" is already the best rule, so on plain exam rooms the recommender matches the magnet board but cannot beat it. Its gains in the model come from rooms that are not interchangeable: it keeps procedure and scope rooms free for the patients who need them, which cuts the 90th percentile wait most on rough days and walk-in surges.</p>
+    <p>Not modeled, and so not credited to either method: the delay before a free room is noticed and marked on the board, staff time spent finding a room, provider walking, and the data the app records. These are expected to favor a live app, but their size is unknown until the pilot measures them.</p>
+
+    <h3 class="h3">What the Rooms needed tab can and cannot say</h3>
+    <p>It gives model-based <b>ranges</b> of room and provider counts across three sets of assumptions (good days, as set, rough days), never a single number. With placeholder data it only shows how the analysis will work. In the Phase 0 (Pitch) demo the simulator runs only on sample data and a generic clinic layout. Loading Nemours' rooms and data, calibrating the model and producing a capacity estimate happens in Phase 2 (Prove), after the app pilot (Phase 1), using both the clinic's history and the pilot data. The result is still a range, which gives this team clear numbers to share with leadership.</p>
+
+    <h3 class="h3">Not modeled yet</h3>
+    <p>Medical assistant and nurse staffing limits, walking time, moving patients between rooms, patients leaving without being seen, and provider session start and end times (providers see patients whenever their patients are ready). These can be added once Nemours data shows they matter.</p>
+
+    <h3 class="h3">Data</h3>
+    <p><b>Every number is a placeholder.</b> The 20-room floor is a generic sample layout, not Nemours' actual rooms. Team names (A to E), room equipment, provider counts, visit lengths, lateness, no-show and emergency rates, costs and dollar values were invented for testing. Results show the tool works; they are not findings about Nemours until real data replaces them. Load real values in Settings or by pasting a settings file.</p>
+
+    <h3 class="h3">Running it yourself</h3>
+    <p>The full C# / .NET 10 / Blazor source is in the project files (<code>RoomSim-source.zip</code>). With the .NET 10 SDK installed: <code>dotnet run --project src/RoomSim.Web</code> opens this app locally; <code>dotnet run --project src/RoomSim.Cli -- run --days 100</code> prints the policy comparison; <code>dotnet test</code> runs the checks.</p>
+</section>

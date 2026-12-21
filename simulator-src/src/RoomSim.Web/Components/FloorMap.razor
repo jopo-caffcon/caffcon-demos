@@ -1,0 +1,109 @@
+@* One clinic floor at one minute: two rows of rooms along a hallway, like the wall display mockup. *@
+@{
+    var tl = Result.Timeline!;
+    int idx = tl.Index(Minute);
+    var st = tl.Status[idx];
+    var rp = tl.RoomPatient[idx];
+    var order = Enumerable.Range(0, Ctx.RoomCount).OrderBy(r => Ctx.RoomPos[r]).ThenBy(r => r).ToList();
+    int perRow = (order.Count + 1) / 2;
+    double tw = (1000 - 20 - Gap * (perRow - 1)) / (double)perRow;
+    var cfg = Ctx.Cfg;
+}
+<svg viewBox="0 0 1000 420" class="floor" role="img" aria-label="Floor map at @AppState.Clock(Minute)">
+    <rect x="0" y="0" width="1000" height="420" rx="12" class="floor-bg" />
+    @for (int k = 0; k < order.Count; k++)
+    {
+        int r = order[k];
+        int row = k < perRow ? 0 : 1, col = row == 0 ? k : k - perRow;
+        double x = 10 + col * (tw + Gap), y = row == 0 ? 10 : 260;
+        var s = st[r];
+        int pid = rp[r];
+        var p = pid >= 0 ? Day.Patients[pid] : null;
+        string cls = s switch { RoomStatus.Free => "rm ok", RoomStatus.Cleaning => "rm cl", RoomStatus.WaitingProvider => "rm oc wt", RoomStatus.OutOfService => "rm os", _ => "rm oc" };
+        bool borrowed = p != null && !Ctx.Owns[p.Team][r];
+        <g class="@cls">
+            <title>@Tip(r, s, p, pid)</title>
+            <rect x="@F(x)" y="@y" width="@F(tw)" height="150" rx="9" />
+            <g><text x="@F(x + 10)" y="@(y + 32)" class="rn">@Ctx.RoomIds[r].TrimStart('R')</text></g>
+            <g><text x="@F(x + 10)" y="@(y + 54)" class="rs">@Label(s)</text></g>
+            @if (p != null)
+            {
+                <circle cx="@F(x + 20)" cy="@(y + 78)" r="11" fill="@AppState.TeamColor(p.Team)" class="chip" />
+                <g><text x="@F(x + 20)" y="@(y + 82.5)" text-anchor="middle" class="chip-t">@cfg.Teams[p.Team].Name</text></g>
+                <g><text x="@F(x + 37)" y="@(y + 82)" class="rd">@(Minute - Result.Outcomes[pid].RoomedAt)m</text></g>
+                @if (borrowed)
+                {
+                    <g><text x="@F(x + 10)" y="@(y + 106)" class="rb">borrowed</text></g>
+                }
+            }
+            else if (s == RoomStatus.Free || s == RoomStatus.OutOfService)
+            {
+                <g><text x="@F(x + 10)" y="@(y + 82)" class="rd">@OwnerLabel(r)</text></g>
+            }
+            @if (Ctx.RoomEquip[r] != 0)
+            {
+                <g><text x="@F(x + 10)" y="@(y + 138)" class="re">@EquipShort(Ctx.RoomEquip[r])</text></g>
+            }
+        </g>
+    }
+    <rect x="10" y="168" width="980" height="84" rx="9" class="hall" />
+    @{
+        var desks = cfg.Teams.Select((t, i) => (label: $"Team {t.Name} desk", color: AppState.TeamColor(i))).ToList();
+        desks.Insert(desks.Count / 2, ("Front desk · lobby", ""));
+        double dw = 980.0 / desks.Count;
+    }
+    @for (int i = 0; i < desks.Count; i++)
+    {
+        var (label, color) = desks[i];
+        double cx = 10 + dw * i + dw / 2;
+        if (color != "")
+        {
+            <circle cx="@F(cx - 52)" cy="210" r="6" fill="@color" />
+        }
+        <g><text x="@F(cx + (color != "" ? 6 : 0))" y="215" text-anchor="middle" class="desk">@label</text></g>
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public SimContext Ctx { get; set; } = null!;
+    [Parameter, EditorRequired] public Day Day { get; set; } = null!;
+    [Parameter, EditorRequired] public DayResult Result { get; set; } = null!;
+    [Parameter] public int Minute { get; set; }
+    const double Gap = 8;
+
+    static string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+
+    public static string Label(RoomStatus s) => s switch
+    {
+        RoomStatus.Free => "Ready",
+        RoomStatus.Cleaning => "Cleaning",
+        RoomStatus.Intake => "Intake",
+        RoomStatus.WaitingProvider => "Waiting",
+        RoomStatus.WithProvider => "With provider",
+        RoomStatus.OutOfService => "Closed today",
+        _ => "Wrap-up",
+    };
+
+    string OwnerLabel(int r)
+    {
+        for (int t = 0; t < Ctx.Cfg.Teams.Count; t++) if (Ctx.Owns[t][r]) return "Team " + Ctx.Cfg.Teams[t].Name;
+        return "Shared";
+    }
+
+    string EquipShort(ulong mask) => string.Join(" · ", Ctx.EquipIndex.Where(kv => (mask & (1UL << kv.Value)) != 0)
+        .Select(kv => kv.Key switch { "proc_chair" => "Proc chair", "scope" => "Scope", "large" => "Large", _ => kv.Key }));
+
+    string Tip(int r, RoomStatus s, Patient? p, int pid)
+    {
+        var t = $"Room {Ctx.RoomIds[r]} · {Label(s)} · owned by {OwnerLabel(r)}";
+        if (Ctx.RoomEquip[r] != 0) t += $" · {EquipShort(Ctx.RoomEquip[r])}";
+        if (p != null)
+        {
+            var o = Result.Outcomes[pid];
+            t += $"\nPatient #{pid + 1}: team {Ctx.Cfg.Teams[p.Team].Name}, provider {Day.Providers[p.Provider].Name}, {p.VisitType.Replace('_', ' ')}" +
+                 $"\nAppointment {AppState.Clock(p.Sched)}, arrived {AppState.Clock(p.Arrival ?? p.Sched)}, roomed {AppState.Clock(o.RoomedAt)}";
+            if (p.Equip != 0) t += $"\nNeeds: {Ctx.EquipLabel(p.Equip)}";
+        }
+        return t;
+    }
+}

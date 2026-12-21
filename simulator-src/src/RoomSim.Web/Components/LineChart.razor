@@ -1,0 +1,150 @@
+@* Small SVG line chart: legend, recessive grid, optional bands, crosshair tooltip on hover. *@
+<div class="chart">
+    @if (Data.Count > 1)
+    {
+        <div class="legend">
+            @foreach (var s in Data)
+            {
+                <span><i style="background:@s.Color" class="@(s.Dashed ? "dash" : "")"></i>@s.Name</span>
+            }
+        </div>
+    }
+    <div class="chart-scroll">
+        <svg viewBox="0 0 @W @Height" role="img" aria-label="@Title" class="lc">
+            @foreach (var b in XBands)
+            {
+                <rect x="@F(X(b.X0))" y="@T" width="@F(X(b.X1) - X(b.X0))" height="@(Height - T - B)" class="xband" />
+                <g><text x="@F((X(b.X0) + X(b.X1)) / 2)" y="@(T + 12)" class="band-lbl" text-anchor="middle">@b.Label</text></g>
+            }
+            @foreach (var b in Bands)
+            {
+                <rect x="@L" y="@F(Y(b.Y1))" width="@(W - L - R)" height="@F(Math.Max(0, Y(b.Y0) - Y(b.Y1)))" class="yband" />
+                <g><text x="@(L + 6)" y="@F(Y(b.Y1) + 12)" class="band-lbl">@b.Label</text></g>
+            }
+            @foreach (var yt in YTicks)
+            {
+                <line x1="@L" x2="@(W - R)" y1="@F(Y(yt))" y2="@F(Y(yt))" class="grid" />
+                <g><text x="@(L - 6)" y="@F(Y(yt) + 4)" text-anchor="end" class="tick">@YFmt(yt)</text></g>
+            }
+            @foreach (var xt in XTicks)
+            {
+                <g><text x="@F(X(xt))" y="@(Height - B + 16)" text-anchor="middle" class="tick">@XFmt(xt)</text></g>
+            }
+            @foreach (var h in HLines)
+            {
+                <line x1="@L" x2="@(W - R)" y1="@F(Y(h.Y))" y2="@F(Y(h.Y))" class="hline" />
+                <g><text x="@(W - R)" y="@F(Y(h.Y) - 5)" text-anchor="end" class="band-lbl">@h.Label</text></g>
+            }
+            <line x1="@L" x2="@(W - R)" y1="@(Height - B)" y2="@(Height - B)" class="axis" />
+            @if (!string.IsNullOrEmpty(YLabel))
+            {
+                <g><text x="@L" y="@(T - 8)" class="tick">@YLabel</text></g>
+            }
+            @foreach (var s in Data)
+            {
+                @foreach (var seg in Segments(s))
+                {
+                <polyline points="@seg" fill="none" stroke="@s.Color" stroke-width="2" stroke-linejoin="round" stroke-dasharray="@(s.Dashed ? "6 4" : "none")" />
+                }
+                @if (s.Markers)
+                {
+                    @foreach (var p in s.Points.Where(p => !double.IsNaN(p.Y)))
+                    {
+                        <circle cx="@F(X(p.X))" cy="@F(Y(p.Y))" r="4" fill="@s.Color" class="mk" />
+                    }
+                }
+            }
+            @if (Cursor is double cx && cx >= XMin && cx <= XMax)
+            {
+                <line x1="@F(X(cx))" x2="@F(X(cx))" y1="@T" y2="@(Height - B)" class="cursor" />
+            }
+            @if (hover is double hx)
+            {
+                var vals = Data.Select(s => (s, v: Nearest(s, hx))).Where(x => x.v is not null).ToList();
+                double px = X(hx);
+                double bw = 210, bh = 22 + 18 * vals.Count;
+                double bx = px + 12 + bw > W - R ? px - 12 - bw : px + 12;
+                <line x1="@F(px)" x2="@F(px)" y1="@T" y2="@(Height - B)" class="cross" />
+                @foreach (var (s, v) in vals)
+                {
+                    <circle cx="@F(X(v!.Value.X))" cy="@F(Y(v.Value.Y))" r="5" fill="@s.Color" class="mk" />
+                }
+                <g class="tip">
+                    <rect x="@F(bx)" y="@(T + 4)" width="@bw" height="@bh" rx="6" />
+                    <g><text x="@F(bx + 10)" y="@(T + 21)" class="tip-h">@((TipXFmt ?? XFmt)(vals.Count > 0 ? vals[0].v!.Value.X : hx))</text></g>
+                    @for (int i = 0; i < vals.Count; i++)
+                    {
+                        var (s, v) = vals[i];
+                        <rect x="@F(bx + 10)" y="@(T + 30 + 18 * i)" width="10" height="10" rx="2" fill="@s.Color" />
+                        <g><text x="@F(bx + 26)" y="@(T + 39 + 18 * i)">@Trim(s.Name)</text></g>
+                        <g><text x="@F(bx + bw - 10)" y="@(T + 39 + 18 * i)" text-anchor="end" class="tip-v">@((ValueFmt ?? YFmt)(v!.Value.Y))</text></g>
+                    }
+                </g>
+            }
+            @for (int i = 0; i < Buckets; i++)
+            {
+                double x0 = XMin + (XMax - XMin) * i / Buckets, x1 = XMin + (XMax - XMin) * (i + 1) / Buckets;
+                double mid = (x0 + x1) / 2;
+                <rect x="@F(X(x0))" y="@T" width="@F(X(x1) - X(x0) + 0.5)" height="@(Height - T - B)" fill="transparent"
+                      @onmouseover="() => hover = mid" @onmouseout="() => hover = null" />
+            }
+        </svg>
+    </div>
+</div>
+
+@code {
+    public sealed record Series(string Name, string Color, IReadOnlyList<(double X, double Y)> Points, bool Dashed = false, bool Markers = false);
+    public sealed record Band(double Y0, double Y1, string Label);
+    public sealed record XBand(double X0, double X1, string Label);
+    public sealed record HLine(double Y, string Label);
+
+    [Parameter] public List<Series> Data { get; set; } = new();
+    [Parameter] public double XMin { get; set; }
+    [Parameter] public double XMax { get; set; } = 1;
+    [Parameter] public double YMin { get; set; }
+    [Parameter] public double YMax { get; set; } = 1;
+    [Parameter] public IEnumerable<double> XTicks { get; set; } = Array.Empty<double>();
+    [Parameter] public IEnumerable<double> YTicks { get; set; } = Array.Empty<double>();
+    [Parameter] public Func<double, string> XFmt { get; set; } = v => v.ToString("0");
+    [Parameter] public Func<double, string> YFmt { get; set; } = v => v.ToString("0");
+    [Parameter] public Func<double, string>? TipXFmt { get; set; }
+    [Parameter] public Func<double, string>? ValueFmt { get; set; }
+    [Parameter] public List<Band> Bands { get; set; } = new();
+    [Parameter] public List<XBand> XBands { get; set; } = new();
+    [Parameter] public List<HLine> HLines { get; set; } = new();
+    [Parameter] public double? Cursor { get; set; }
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string YLabel { get; set; } = "";
+    [Parameter] public int Height { get; set; } = 280;
+    [Parameter] public int Buckets { get; set; } = 60;
+
+    const int W = 760, L = 48, R = 16, T = 28, B = 28;
+    double? hover;
+
+    double X(double x) => L + (x - XMin) / Math.Max(1e-9, XMax - XMin) * (W - L - R);
+    double Y(double y) => Height - B - (Math.Clamp(y, YMin, YMax) - YMin) / Math.Max(1e-9, YMax - YMin) * (Height - T - B);
+    static string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    IEnumerable<string> Segments(Series s)
+    {
+        var cur = new List<string>();
+        foreach (var p in s.Points)
+        {
+            if (double.IsNaN(p.Y)) { if (cur.Count > 0) yield return string.Join(" ", cur); cur = new(); continue; }
+            cur.Add(F(X(p.X)) + "," + F(Y(p.Y)));
+        }
+        if (cur.Count > 0) yield return string.Join(" ", cur);
+    }
+    static string Trim(string s) => s.Length > 22 ? s[..21] + "…" : s;
+
+    static (double X, double Y)? Nearest(Series s, double x)
+    {
+        (double X, double Y)? best = null; double bd = double.MaxValue;
+        foreach (var p in s.Points)
+        {
+            if (double.IsNaN(p.Y)) continue;
+            double d = Math.Abs(p.X - x);
+            if (d < bd) { bd = d; best = p; }
+        }
+        return best;
+    }
+}

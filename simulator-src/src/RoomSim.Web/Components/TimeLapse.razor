@@ -1,0 +1,263 @@
+@implements IDisposable
+@inject AppState S
+
+<section class="band">
+    <div class="tl-head">
+        <div>
+            <h2>One simulated clinic day, minute by minute</h2>
+            <p class="sub">The same patients, arrivals and visit lengths run under @(compare ? "two room assignment policies" : "one policy"). Hover a room for details.</p>
+        </div>
+    </div>
+
+    @if (errors.Count > 0)
+    {
+        <div class="warn">Settings need fixing before a day can run: @string.Join(" ", errors)</div>
+    }
+    else if (resA != null)
+    {
+        <div class="scen-pick">
+            <label class="ctl">Situation
+                <select value="@(S.ScenarioKey ?? CustomKey)" @onchange="PickScenario">
+                    @if (S.ScenarioKey == null) { <option value="@CustomKey">@S.ScenarioName</option> }
+                    @foreach (var sc in Presets.Scenarios) { <option value="@sc.Key">@(sc.Number > 0 ? sc.Number + ". " : "What-if: ")@sc.Name</option> }
+                </select>
+            </label>
+            @if (S.Scenario is { } cur)
+            {
+                <p class="watch"><b>@cur.Description</b> @cur.Watch</p>
+            }
+        </div>
+        <div class="controls">
+            <button type="button" class="btn primary play" @onclick="TogglePlay" aria-label="@(playing ? "Pause" : "Play")">@(playing ? "Pause" : "Play")</button>
+            <label class="ctl">Speed
+                <select @bind="speed">
+                    @foreach (var sp in Speeds) { <option value="@sp">@sp min / sec</option> }
+                </select>
+            </label>
+            <div class="scrub">
+                <span class="clock">@AppState.Clock((int)minute)</span>
+                <input type="range" min="@start" max="@end" step="1" value="@((int)minute)" @oninput="Scrub" aria-label="Time of day" />
+            </div>
+            <div class="jumps">
+                @foreach (var j in Jumps())
+                {
+                    <button type="button" class="btn ghost sm" @onclick="() => { minute = j; }">@AppState.Clock(j)</button>
+                }
+            </div>
+        </div>
+        <div class="controls">
+            <label class="ctl">Day
+                <input type="number" min="1" max="9999" value="@(dayIndex + 1)" @onchange="SetDay" />
+            </label>
+            <button type="button" class="btn ghost" @onclick="NextDay">Another day</button>
+            <label class="ctl">@(compare ? "Top floor" : "Policy")
+                <select value="@polA" @onchange="e => { polA = Enum.Parse<Policy>(e.Value!.ToString()!); Build(); }">
+                    @foreach (var p in PolicyInfo.All) { <option value="@p">@PolicyInfo.Label(p)</option> }
+                </select>
+            </label>
+            <label class="ctl check"><input type="checkbox" checked="@compare" @onchange="e => { compare = (bool)e.Value!; Build(); }" /> Compare</label>
+            @if (compare)
+            {
+                <label class="ctl">Bottom floor
+                    <select value="@polB" @onchange="e => { polB = Enum.Parse<Policy>(e.Value!.ToString()!); Build(); }">
+                        @foreach (var p in PolicyInfo.All) { <option value="@p">@PolicyInfo.Label(p)</option> }
+                    </select>
+                </label>
+            }
+        </div>
+        <p class="dayinfo">Day @(dayIndex + 1): @day!.Providers.Count providers working, @resA.Scheduled booked, @resA.NoShows no-shows, @resA.WalkIns walk-ins, visits running @day.Overrun.ToString("0.00")× their usual length.</p>
+
+        <div class="legend rooms">
+            <span><i class="sw ok"></i>Ready</span>
+            <span><i class="sw oc"></i>Patient in room (intake, with provider, wrap-up)</span>
+            <span><i class="sw wt"></i>Waiting: roomed, provider not there yet</span>
+            <span><i class="sw cl"></i>Cleaning</span>
+            <span><i class="sw os"></i>Closed today</span>
+            <span>“borrowed” = room owned by another team</span>
+        </div>
+
+        @foreach (var (pol, res) in Floors())
+        {
+            var k = Kpis(res);
+            <div class="floor-card">
+                <div class="floor-top">
+                    <h3><i class="pdot" style="background:@AppState.PolicyColor(pol)"></i>@PolicyInfo.Label(pol)</h3>
+                    <div class="kpis">
+                        <div class="kpi-main"><b>@k.util</b><span>utilization so far</span></div>
+                        <div class="kpi-main"><b>@k.p90</b><span>90th pct wait for a room so far</span></div>
+                        <div><b>@k.inUse / @ctx!.RoomCount</b><span>rooms with a patient</span></div>
+                        <div><b>@k.waiting</b><span>waiting past appt time</span></div>
+                        <div><b>@k.longest</b><span>longest wait now</span></div>
+                        <div><b>@k.done</b><span>visits done</span></div>
+                    </div>
+                </div>
+                <FloorMap Ctx="ctx" Day="day" Result="res" Minute="(int)minute" />
+                <div class="lobby">
+                    <span class="lobby-h">Lobby</span>
+                    @{ var lob = res.Timeline!.Lobby[res.Timeline.Index((int)minute)]; }
+                    @if (lob.Length == 0) { <span class="muted">empty</span> }
+                    @foreach (var pid in lob)
+                    {
+                        var p = day.Patients[pid];
+                        int w = (int)minute - Math.Max(p.Sched, p.Arrival ?? p.Sched);
+                        <span class="@(w >= 15 ? LateCls : PtCls)" title="@PtTitle(pid)">
+                            <i style="background:@AppState.TeamColor(p.Team)"></i>@ctx.Cfg.Teams[p.Team].Name · @WaitText(w)@(p.Equip != 0 ? Star : null)
+                        </span>
+                    }
+                </div>
+            </div>
+        }
+        <p class="muted small">★ needs special equipment. Waits count from the later of arrival and appointment time.</p>
+
+        <h3 class="h3">Rooms with a patient through the day</h3>
+        <LineChart Data="BusySeries()" XMin="start" XMax="end" YMin="0" YMax="ctx!.RoomCount"
+                   XTicks="HourTicks()" XFmt="v => AppState.HourLabel((int)v / 60)" YTicks="RoomTicks()"
+                   ValueFmt="Fmt.Rooms0" TipXFmt="Fmt.ClockAt"
+                   Bands="TargetBand()" HLines="CapLine()" XBands="DayBands()"
+                   Cursor="minute" Title="Rooms holding a patient, by minute" />
+
+        <h3 class="h3">This day's totals</h3>
+        <div class="scroll">
+            <table class="tbl">
+                <thead><tr><th>Measure</th>@foreach (var (pol, _) in Floors()) { <th class="num">@PolicyInfo.Short(pol)</th> }</tr></thead>
+                <tbody>
+                    @foreach (var (label, f) in DayRows)
+                    {
+                        <tr><td>@label</td>@foreach (var (_, res) in Floors()) { <td class="num">@f(res)</td> }</tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    int dayIndex = 0;
+    Policy polA = Policy.StaticPriority, polB = Policy.Lookahead;
+    bool compare = true, playing;
+    double minute;
+    int speed = 20, start, end, builtVersion = -1;
+    static readonly int[] Speeds = { 5, 10, 20, 40, 80 };
+    SimContext? ctx; Day? day; DayResult? resA, resB;
+    List<string> errors = new();
+
+    static readonly (string, Func<DayResult, string>)[] DayRows =
+    {
+        ("Room utilization (scheduled hours)", r => r.RoomUtilMean.ToString("0%")),
+        ("Visits completed", r => r.Visits.ToString()),
+        ("Wait for a room, 90th percentile (min)", r => r.WaitRoomP90.ToString("0")),
+        ("Wait to see provider, 90th percentile (min)", r => r.WaitProviderP90.ToString("0")),
+        ("Special-equipment patient waited behind a routine visit (min)", r => r.SpecialRoomBlockedMin.ToString()),
+        ("Free room idle while a patient waited (min)", r => r.IdleWhileWaitingMin.ToString()),
+        ("Last patient out, minutes after close", r => r.LastOutAfterClose.ToString()),
+    };
+
+    const string CustomKey = "__custom";
+    protected override void OnInitialized() { S.Changed += OnSettings; minute = S.Config.Clinic.OpenMin; Build(); }
+    void PickScenario(ChangeEventArgs e)
+    {
+        var sc = Presets.Scenarios.FirstOrDefault(x => x.Key == e.Value?.ToString());
+        if (sc == null) return;
+        playing = false;
+        S.PendingFocus = sc.Focus;
+        S.LoadScenario(sc.Key);
+    }
+    void OnSettings() { if (builtVersion != S.SettingsVersion) { Build(); InvokeAsync(StateHasChanged); } }
+    public void Dispose() { playing = false; S.Changed -= OnSettings; }
+
+    void Build()
+    {
+        builtVersion = S.SettingsVersion;
+        errors = S.Config.Validate();
+        if (errors.Count > 0) { resA = resB = null; return; }
+        ctx = new SimContext(S.Config);
+        day = Runner.MakeDay(S.Config, ctx, 1, dayIndex);
+        resA = Simulator.Run(ctx, day, polA, Runner.TurnoverSeed(1, dayIndex), record: true);
+        resB = compare ? Simulator.Run(ctx, day, polB, Runner.TurnoverSeed(1, dayIndex), record: true) : null;
+        start = ctx.Cfg.Clinic.OpenMin;
+        end = Math.Max(ctx.Cfg.Clinic.CloseMin + 30, Math.Max(resA.Timeline!.End, resB?.Timeline!.End ?? 0));
+        if (S.PendingFocus is int f) { minute = f; S.PendingFocus = null; }
+        minute = Math.Clamp(minute, start, end);
+    }
+
+    IEnumerable<(Policy, DayResult)> Floors()
+    {
+        yield return (polA, resA!);
+        if (compare && resB != null) yield return (polB, resB);
+    }
+
+    void SetDay(ChangeEventArgs e) { if (int.TryParse(e.Value?.ToString(), out var d) && d >= 1) { dayIndex = d - 1; Build(); } }
+    void NextDay() { dayIndex++; Build(); }
+    void Scrub(ChangeEventArgs e) { if (double.TryParse(e.Value?.ToString(), out var m)) minute = m; }
+
+    async Task TogglePlay()
+    {
+        if (playing) { playing = false; return; }
+        if (minute >= end) minute = start;
+        playing = true;
+        while (playing)
+        {
+            await Task.Delay(60);
+            minute += speed * 0.06;
+            if (minute >= end) { minute = end; playing = false; }
+            StateHasChanged();
+        }
+    }
+
+    IEnumerable<int> Jumps()
+    {
+        var c = S.Config.Clinic;
+        foreach (var m in new[] { c.OpenMin, c.OpenMin + 120, c.LunchStartMin, c.LunchEndMin + 60, c.CloseMin - 60, c.CloseMin })
+            if (m >= start && m <= end) yield return m;
+    }
+
+    (int inUse, string util, string p90, int waiting, string longest, int done) Kpis(DayResult r)
+    {
+        var tl = r.Timeline!; int i = tl.Index((int)minute); int m = (int)minute;
+        int inUse = tl.Status[i].Count(s => s is not RoomStatus.Free and not RoomStatus.Cleaning);
+        int sched = 0; var c = S.Config.Clinic;
+        for (int t = c.OpenMin; t <= Math.Min(m, c.CloseMin - 1); t++) if (c.IsScheduled(t)) sched++;
+        string util = sched == 0 ? "–" : (tl.CumPatientMinutes[i] / (double)(sched * ctx!.RoomCount)).ToString("0%");
+        int waiting = 0, longest = 0;
+        foreach (var pid in tl.Lobby[i])
+        {
+            var p = day!.Patients[pid];
+            int w = m - Math.Max(p.Sched, p.Arrival ?? p.Sched);
+            if (w >= 0) { waiting++; longest = Math.Max(longest, w); }
+        }
+        var waits = new List<int>();
+        for (int j = 0; j < r.Outcomes.Length && j < day!.Patients.Count; j++)
+        {
+            var o = r.Outcomes[j]; var p = day.Patients[j];
+            if (p.Arrival is not int arr) continue;
+            int from = Math.Max(arr, p.Sched);
+            if (o.RoomedAt >= 0 && o.RoomedAt <= m) waits.Add(Math.Max(0, o.RoomedAt - from));
+            else if (arr <= m && from <= m) waits.Add(m - from);   // still in the lobby: count the wait so far
+        }
+        string p90 = waits.Count == 0 ? "–" : Stats.Pct(waits, 90).ToString("0") + " min";
+        return (inUse, util, p90, waiting, waiting == 0 ? "–" : longest + " min", tl.VisitsDone[i]);
+    }
+
+    List<LineChart.Series> BusySeries() => Floors().Select(f =>
+    {
+        var b = f.Item2.BusyByMinute;
+        var pts = new List<(double, double)>();
+        for (int m = start; m <= end; m += 5) { int k = m - start; pts.Add((m, k < b.Length ? b[k] : 0)); }
+        return new LineChart.Series(PolicyInfo.Short(f.Item1), AppState.PolicyColor(f.Item1), pts);
+    }).ToList();
+
+    const string Star = " ★", LateCls = "pt late", PtCls = "pt";
+    static string WaitText(int w) => w < 0 ? "early" : w + "m";
+    string PtTitle(int pid)
+    {
+        var p = day!.Patients[pid];
+        var t = $"Patient #{pid + 1}, team {ctx!.Cfg.Teams[p.Team].Name}, appointment {AppState.Clock(p.Sched)}";
+        return p.Equip != 0 ? t + ", needs " + ctx.EquipLabel(p.Equip) : t;
+    }
+    List<LineChart.Band> TargetBand() => new() { new(ctx!.RoomCount * 0.6, ctx.RoomCount * 0.7, "Target 60–70% utilization") };
+    List<LineChart.HLine> CapLine() => new() { new(ctx!.RoomCount, ctx.RoomCount + " rooms") };
+    List<LineChart.XBand> DayBands() => new() { new(ctx!.Cfg.Clinic.LunchStartMin, ctx.Cfg.Clinic.LunchEndMin, "Lunch"), new(ctx.Cfg.Clinic.CloseMin, end, "After close") };
+
+    IEnumerable<double> HourTicks() { for (int h = (start + 59) / 60; h * 60 <= end; h++) yield return h * 60; }
+    IEnumerable<double> RoomTicks() { int n = ctx!.RoomCount; int step = n > 20 ? 10 : 5; for (int i = 0; i <= n; i += step) yield return i; }
+}

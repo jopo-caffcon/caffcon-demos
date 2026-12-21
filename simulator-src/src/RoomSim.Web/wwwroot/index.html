@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Exam room simulator</title>
+    <meta name="claude:search" content="A clinic exam room simulator prototype. Watch a time-lapse of a 20-room floor map through a simulated clinic day, compare room assignment policies side by side, run multi-day utilization and wait reports, rank small investments by yearly value, and tweak rooms, teams, providers and visit lengths. All data is placeholder." />
+    <base href="./" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+    <link rel="preload" id="webassembly" />
+    <link rel="stylesheet" href="css/app.css" />
+    <script type="importmap"></script>
+</head>
+<body>
+    <div id="app">
+        <div class="boot">
+            <h1>Exam room simulator</h1>
+            <p>Loading the simulator (about 10 MB the first time)…</p>
+            <div class="boot-bar"><div class="boot-fill"></div></div>
+            <p class="boot-pct"></p>
+        </div>
+    </div>
+    <div id="blazor-error-ui">
+        Something went wrong. <a href="" class="reload">Reload</a>
+        <button class="dismiss" type="button" aria-label="Dismiss">×</button>
+    </div>
+    <script src="js/interop.js"></script>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+</body>
+</html>

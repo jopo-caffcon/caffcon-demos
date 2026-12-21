@@ -1,0 +1,252 @@
+@inject AppState S
+@inject IJSRuntime JS
+
+<section class="band">
+    <h2>Settings</h2>
+    <p class="sub">Change the clinic and every tab updates. Values start as placeholders; replace them with Nemours data (or paste a full settings file at the bottom).</p>
+
+    <div class="controls">
+        <label class="ctl">Start from
+            <select @bind="presetKey">
+                @foreach (var p in Presets.Scenarios) { <option value="@p.Key">@p.Name</option> }
+            </select>
+        </label>
+        <button type="button" class="btn primary" @onclick="() => S.LoadScenario(presetKey)">Load</button>
+        <span class="muted small">@Presets.Scenarios.First(p => p.Key == presetKey).Description</span>
+    </div>
+
+    @{ var errs = S.Config.Validate(); }
+    @if (errs.Count > 0) { <div class="warn"><b>Fix before running:</b> @string.Join(" ", errs)</div> }
+
+    @{ var c = S.Config.Clinic; }
+    <h3 class="h3">Clinic hours</h3>
+    <div class="grid-form">
+        <label class="num-in"><span>Opens</span><input type="time" value="@c.Open.ToString("HH:mm")" @onchange="e => SetTime(e, t => c.Open = t)" /></label>
+        <label class="num-in"><span>Closes</span><input type="time" value="@c.Close.ToString("HH:mm")" @onchange="e => SetTime(e, t => c.Close = t)" /></label>
+        <label class="num-in"><span>Lunch starts</span><input type="time" value="@c.LunchStart.ToString("HH:mm")" @onchange="e => SetTime(e, t => c.LunchStart = t)" /></label>
+        <label class="num-in"><span>Lunch ends</span><input type="time" value="@c.LunchEnd.ToString("HH:mm")" @onchange="e => SetTime(e, t => c.LunchEnd = t)" /></label>
+        <Num Label="Patients roomed ahead of each provider" Value="c.RoomedPerProviderCap" Set="v => { c.RoomedPerProviderCap = Math.Max(1, (int)v); E(); }" Step="1" Min="1" Max="6" />
+        <Num Label="Room cleaning, shortest (min)" Value="c.TurnoverMin" Set="v => { c.TurnoverMin = (int)v; if (c.TurnoverMax < c.TurnoverMin) c.TurnoverMax = c.TurnoverMin; E(); }" Step="1" />
+        <Num Label="Room cleaning, longest (min)" Value="c.TurnoverMax" Set="v => { c.TurnoverMax = Math.Max(c.TurnoverMin, (int)v); E(); }" Step="1" />
+        <Num Label="Patients who need a large room (%)" Value="Math.Round(c.LargeRoomProb * 100, 2)" Set="v => { c.LargeRoomProb = v / 100; E(); }" Max="100" />
+    </div>
+    <p class="muted small">Utilization counts patient minutes in rooms between opening and closing, excluding lunch: @c.ScheduledMinutes scheduled minutes per room per day.</p>
+
+    <h3 class="h3">Rooms (@S.Config.Rooms.Count)</h3>
+    @{ var equip = S.Config.EquipmentTypes(); }
+    <div class="scroll">
+        <table class="tbl edit">
+            <thead><tr><th>Room</th><th class="num">Hallway position</th>@foreach (var e in equip) { <th>@Investments.Pretty(e)</th> }<th>Closed today</th><th>Owned by</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var r in S.Config.Rooms)
+                {
+                    var room = r;
+                    <tr>
+                        <td><b>@room.Id</b></td>
+                        <td class="num"><input class="w5" type="number" min="1" value="@room.Pos" @onchange="e => { if (int.TryParse(e.Value?.ToString(), out var v)) { room.Pos = v; E(); } }" aria-label="Position of @room.Id" /></td>
+                        @foreach (var e in equip)
+                        {
+                            var eq = e;
+                            <td><input type="checkbox" checked="@room.Equipment.Contains(eq)" aria-label="@room.Id has @Investments.Pretty(eq)"
+                                       @onchange="ev => Toggle(room.Equipment, eq, ev)" /></td>
+                        }
+                        <td><input type="checkbox" checked="@room.OutOfService" aria-label="@room.Id closed today" @onchange="ev => { room.OutOfService = ev.Value is true; E(); }" /></td>
+                        <td>
+                            <select value="@OwnerOf(room.Id)" @onchange="e => SetOwner(room.Id, e)" aria-label="Owner of @room.Id">
+                                <option value="">Shared</option>
+                                @foreach (var t in S.Config.Teams) { <option value="@t.Name">Team @t.Name</option> }
+                            </select>
+                        </td>
+                        <td><button type="button" class="btn ghost sm" @onclick="() => RemoveRoom(room.Id)" aria-label="Remove @room.Id">Remove</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="controls">
+        <button type="button" class="btn ghost" @onclick="AddRoom">Add a room</button>
+        <label class="ctl">New equipment type <input type="text" @bind="newEquip" placeholder="e.g. lactation" /></label>
+        <button type="button" class="btn ghost" @onclick="AddEquip" disabled="@string.IsNullOrWhiteSpace(newEquip)">Add column</button>
+        <span class="muted small">A new type appears as a column once it is added; tick it on a room and on a visit type that needs it.</span>
+    </div>
+
+    <h3 class="h3">Teams and providers</h3>
+    <div class="scroll">
+        <table class="tbl edit">
+            <thead><tr><th>Team</th><th class="num">Providers</th><th class="num">Slot (min)</th><th class="num">Desk position</th><th class="num">Works AM (%)</th><th class="num">Works PM (%)</th><th class="num">Slots booked, low (%)</th><th class="num">high (%)</th><th class="num">Walk-ins / hour</th></tr></thead>
+            <tbody>
+                @for (int i = 0; i < S.Config.Teams.Count; i++)
+                {
+                    var t = S.Config.Teams[i];
+                    <tr>
+                        <td><i class="pdot" style="background:@AppState.TeamColor(i)"></i><b>@t.Name</b></td>
+                        <td class="num"><Cell V="t.Providers" Set="v => { t.Providers = (int)v; E(); }" Step="1" Max="30" /></td>
+                        <td class="num"><Cell V="t.SlotMinutes" Set="v => { t.SlotMinutes = Math.Max(5, (int)v); E(); }" Step="5" Min="5" /></td>
+                        <td class="num"><Cell V="t.WorkstationPos" Set="v => { t.WorkstationPos = (int)v; E(); }" Step="1" /></td>
+                        <td class="num"><Cell V="Math.Round(t.SessionProbAm * 100)" Set="v => { t.SessionProbAm = v / 100; E(); }" Max="100" /></td>
+                        <td class="num"><Cell V="Math.Round(t.SessionProbPm * 100)" Set="v => { t.SessionProbPm = v / 100; E(); }" Max="100" /></td>
+                        <td class="num"><Cell V="Math.Round(t.SlotFillMin * 100)" Set="v => { t.SlotFillMin = v / 100; if (t.SlotFillMax < t.SlotFillMin) t.SlotFillMax = t.SlotFillMin; E(); }" Max="100" /></td>
+                        <td class="num"><Cell V="Math.Round(t.SlotFillMax * 100)" Set="v => { t.SlotFillMax = Math.Max(t.SlotFillMin, v / 100); E(); }" Max="100" /></td>
+                        <td class="num"><Cell V="t.WalkinsPerHour" Set="v => { t.WalkinsPerHour = v; E(); }" Step="0.05" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="muted small">“Works AM/PM” is the chance a provider works that session on a given day. Each day draws a booking rate between low and high for each provider. Desk position is the hallway position the team works from (used for walking distance).</p>
+
+    <h3 class="h3">Visit types</h3>
+    @foreach (var t in S.Config.Teams)
+    {
+        var team = t;
+        <details class="vt">
+            <summary>Team @team.Name: @string.Join(", ", team.VisitTypes.Select(v => v.Name.Replace('_', ' ')))</summary>
+            <div class="scroll">
+                <table class="tbl edit">
+                    <thead><tr><th>Visit type</th><th class="num">Share</th>@foreach (var e in equip) { <th>Needs @Investments.Pretty(e)</th> }<th class="num">Intake (min)</th><th class="num">With provider (min)</th><th class="num">Variability</th><th class="num">Wrap-up (min)</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var v in team.VisitTypes)
+                        {
+                            var vt = v;
+                            <tr>
+                                <td><input type="text" class="w10" value="@vt.Name" @onchange="e => { vt.Name = e.Value?.ToString() ?? vt.Name; E(); }" aria-label="Visit type name" /></td>
+                                <td class="num"><Cell V="vt.Prob" Set="x => { vt.Prob = x; E(); }" Step="0.05" /></td>
+                                @foreach (var e in equip)
+                                {
+                                    var eq = e;
+                                    <td><input type="checkbox" checked="@vt.Equipment.Contains(eq)" aria-label="@vt.Name needs @Investments.Pretty(eq)"
+                                               @onchange="ev => Toggle(vt.Equipment, eq, ev)" /></td>
+                                }
+                                <td class="num"><Cell V="vt.Intake" Set="x => { vt.Intake = x; E(); }" /></td>
+                                <td class="num"><Cell V="vt.ExamMedian" Set="x => { vt.ExamMedian = x; E(); }" /></td>
+                                <td class="num"><Cell V="vt.ExamSigma" Set="x => { vt.ExamSigma = x; E(); }" Step="0.05" Max="1.5" /></td>
+                                <td class="num"><Cell V="vt.Wrap" Set="x => { vt.Wrap = x; E(); }" /></td>
+                                <td><button type="button" class="btn ghost sm" disabled="@(team.VisitTypes.Count <= 1)" @onclick="() => { team.VisitTypes.Remove(vt); E(); }">Remove</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <button type="button" class="btn ghost sm" @onclick="() => AddVisit(team)">Add visit type</button>
+            <p class="muted small">Minutes are typical (median) values; each visit varies around them. Variability 0.4 means about 1 in 10 visits runs 1.7× the typical length or more.</p>
+        </details>
+    }
+
+    @{ var d = S.Config.DayVariation; }
+    <h3 class="h3">Day-to-day variation</h3>
+    <div class="grid-form">
+        <Num Label="No-shows (%)" Value="Math.Round(d.NoShowProb * 100, 1)" Set="v => { d.NoShowProb = v / 100; E(); }" Max="100" />
+        <Num Label="Provider out for the day (%)" Value="Math.Round(d.ProviderAbsentProb * 100, 1)" Set="v => { d.ProviderAbsentProb = v / 100; E(); }" Max="100" />
+        <Num Label="Patients early (%)" Value="Math.Round(d.EarlyProb * 100, 1)" Set="v => { d.EarlyProb = v / 100; E(); }" Max="100" />
+        <Num Label="Earliest arrival (min before)" Value="d.EarlyMax" Set="v => { d.EarlyMax = (int)v; E(); }" Step="1" />
+        <Num Label="Patients late (%)" Value="Math.Round(d.LateProb * 100, 1)" Set="v => { d.LateProb = v / 100; E(); }" Max="100" />
+        <Num Label="Typical lateness (min)" Value="d.LateMean" Set="v => { d.LateMean = v; E(); }" />
+        <Num Label="Visits run long on bad days (×)" Value="d.OverrunMax" Set="v => { d.OverrunMax = Math.Max(d.OverrunMin, v); E(); }" Step="0.05" />
+        <Num Label="Visits run short on good days (×)" Value="d.OverrunMin" Set="v => { d.OverrunMin = Math.Min(d.OverrunMax, v); E(); }" Step="0.05" />
+        <Num Label="Provider pulled away once in a day (%)" Value="Math.Round(d.PulledAwayProb * 100, 1)" Set="v => { d.PulledAwayProb = v / 100; E(); }" Max="100" />
+        <Num Label="Pulled away, shortest (min)" Value="d.PulledAwayMinMinutes" Set="v => { d.PulledAwayMinMinutes = (int)v; E(); }" Step="1" />
+        <Num Label="Pulled away, longest (min)" Value="d.PulledAwayMaxMinutes" Set="v => { d.PulledAwayMaxMinutes = Math.Max(d.PulledAwayMinMinutes, (int)v); E(); }" Step="1" />
+        <Num Label="Walk-in surge: times the usual rate" Value="d.WalkinSurgeMultiplier" Set="v => { d.WalkinSurgeMultiplier = Math.Max(1, v); E(); }" Step="0.5" Min="1" Max="20" />
+        <label class="num-in"><span>Walk-in surge starts</span><input type="time" value="@d.WalkinSurgeStart.ToString("HH:mm")" @onchange="e => SetTime(e, t => d.WalkinSurgeStart = t)" /></label>
+        <label class="num-in"><span>Walk-in surge ends</span><input type="time" value="@d.WalkinSurgeEnd.ToString("HH:mm")" @onchange="e => SetTime(e, t => d.WalkinSurgeEnd = t)" /></label>
+        <label class="num-in"><span>Provider who starts late (first provider of team)</span>
+            <select value="@d.LateProviderTeam" @onchange="e => { d.LateProviderTeam = e.Value?.ToString() ?? string.Empty; E(); }">
+                <option value="">Nobody</option>
+                @foreach (var t in S.Config.Teams) { <option value="@t.Name">Team @t.Name</option> }
+            </select>
+        </label>
+        <Num Label="Starts late by (min)" Value="d.LateProviderMinutes" Set="v => { d.LateProviderMinutes = (int)v; E(); }" Step="5" />
+    </div>
+
+    @{ var pp = S.Config.PolicyParams; }
+    <h3 class="h3">Recommender tuning (v1 and v2)</h3>
+    <div class="grid-form">
+        <Num Label="Weight: team's own room" Value="pp.WeightPref" Set="v => { pp.WeightPref = v; E(); }" />
+        <Num Label="Weight: close to team desk" Value="pp.WeightProx" Set="v => { pp.WeightProx = v; E(); }" />
+        <Num Label="Weight: next to provider's other rooms" Value="pp.WeightCluster" Set="v => { pp.WeightCluster = v; E(); }" />
+        <Num Label="Penalty: uses scarce equipment" Value="pp.WeightScarcity" Set="v => { pp.WeightScarcity = v; E(); }" />
+        <Num Label="Penalty: provider holds too many rooms" Value="pp.WeightHoard" Set="v => { pp.WeightHoard = v; E(); }" />
+        <Num Label="“Too many rooms” means at least" Value="pp.HoardCap" Set="v => { pp.HoardCap = Math.Max(1, (int)v); E(); }" Step="1" Min="1" />
+        <Num Label="v2: look ahead (min)" Value="pp.LookaheadMinutes" Set="v => { pp.LookaheadMinutes = (int)v; E(); }" Step="5" />
+        <Num Label="v2: hold strength" Value="pp.LookaheadLambda" Set="v => { pp.LookaheadLambda = v; E(); }" />
+    </div>
+
+    <h3 class="h3">Settings file</h3>
+    <p class="sub">Copy these settings to save them, or paste a settings file and apply it. This is how real Nemours numbers would be loaded.</p>
+    <div class="controls">
+        <button type="button" class="btn ghost" @onclick="ShowJson">Show current settings</button>
+        <button type="button" class="btn ghost" @onclick="CopyJson">Copy settings</button>
+        <button type="button" class="btn primary" @onclick="ApplyJson" disabled="@string.IsNullOrWhiteSpace(json)">Apply pasted settings</button>
+        @if (jsonMsg != "") { <span class="muted small" role="status">@jsonMsg</span> }
+    </div>
+    <textarea class="json" @bind="json" spellcheck="false" aria-label="Settings JSON" placeholder="Paste settings JSON here"></textarea>
+</section>
+
+@code {
+    string presetKey = "typical", newEquip = "", json = "", jsonMsg = "";
+    void E() => S.Touch(edited: true);
+
+    void SetTime(ChangeEventArgs e, Action<TimeOnly> set)
+    {
+        if (TimeOnly.TryParse(e.Value?.ToString(), out var t)) { set(t); E(); }
+    }
+
+    void Toggle(List<string> list, string eq, ChangeEventArgs ev)
+    {
+        if (ev.Value is true) { if (!list.Contains(eq)) list.Add(eq); } else list.Remove(eq);
+        E();
+    }
+
+    void AddVisit(TeamDef team)
+    {
+        team.VisitTypes.Add(new VisitType { Name = "new_visit", Prob = 0.1, Intake = 8, ExamMedian = 15, ExamSigma = 0.4, Wrap = 4 });
+        E();
+    }
+
+    string OwnerOf(string roomId) => S.Config.Teams.FirstOrDefault(t => t.OwnRooms.Contains(roomId))?.Name ?? string.Empty;
+
+    void SetOwner(string roomId, ChangeEventArgs e)
+    {
+        var team = e.Value?.ToString() ?? string.Empty;
+        foreach (var t in S.Config.Teams) t.OwnRooms.Remove(roomId);
+        if (team != "") S.Config.Team(team).OwnRooms.Add(roomId);
+        E();
+    }
+
+    void AddRoom()
+    {
+        int n = S.Config.Rooms.Count + 1;
+        while (S.Config.Rooms.Any(r => r.Id == $"R{n}")) n++;
+        S.Config.Rooms.Add(new RoomDef { Id = $"R{n}", Pos = S.Config.Rooms.Count == 0 ? 1 : S.Config.Rooms.Max(r => r.Pos) + 1 });
+        E();
+    }
+
+    void RemoveRoom(string id)
+    {
+        S.Config.Rooms.RemoveAll(r => r.Id == id);
+        foreach (var t in S.Config.Teams) { t.OwnRooms.Remove(id); t.PriorityList.Remove(id); }
+        E();
+    }
+
+    void AddEquip()
+    {
+        var e = newEquip.Trim().ToLowerInvariant().Replace(' ', '_');
+        if (e == "") return;
+        if (!S.Config.Investment.EquipmentCost.ContainsKey(e)) S.Config.Investment.EquipmentCost[e] = 0;
+        newEquip = ""; E();
+    }
+
+    void ShowJson() { json = S.Config.ToJson(); jsonMsg = ""; }
+    async Task CopyJson() { var ok = await JS.InvokeAsync<bool>("roomsim.copy", S.Config.ToJson()); jsonMsg = ok ? "Copied." : "Copy was blocked: use Show and copy by hand."; }
+    void ApplyJson()
+    {
+        try
+        {
+            var cfg = SimConfig.FromJson(json);
+            var errs = cfg.Validate();
+            S.Replace(cfg, "Pasted settings");
+            jsonMsg = errs.Count == 0 ? "Applied." : "Applied, but fix: " + string.Join(" ", errs);
+        }
+        catch (Exception ex) { jsonMsg = "Could not read that: " + ex.Message; }
+    }
+}

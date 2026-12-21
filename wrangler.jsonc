@@ -1,0 +1,15 @@
+{
+  // Demo site: demo.caffeinatedconsultingco.com, protected by Cloudflare Access (set up in the dashboard).
+  "name": "caffcon-demos",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page"
+  },
+  "routes": [
+    { "pattern": "demo.caffeinatedconsultingco.com", "custom_domain": true }
+  ],
+  // No public *.workers.dev address or preview links, so the custom domain (behind Access) is the only way in.
+  "workers_dev": false,
+  "preview_urls": false
+}

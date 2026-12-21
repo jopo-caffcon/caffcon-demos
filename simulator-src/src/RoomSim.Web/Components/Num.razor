@@ -1,0 +1,22 @@
+@* Labeled number input that writes back on change. *@
+<label class="num-in">
+    <span>@Label</span>
+    <input type="number" step="@Step" min="@Min" max="@Max" value="@Value.ToString(System.Globalization.CultureInfo.InvariantCulture)" @onchange="Changed" />
+</label>
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public double Value { get; set; }
+    [Parameter] public Action<double> Set { get; set; } = _ => { };
+    [Parameter] public string Step { get; set; } = "any";
+    [Parameter] public string? Min { get; set; } = "0";
+    [Parameter] public string? Max { get; set; }
+    void Changed(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v))
+        {
+            if (Min != null && double.TryParse(Min, System.Globalization.CultureInfo.InvariantCulture, out var mn)) v = Math.Max(mn, v);
+            if (Max != null && double.TryParse(Max, System.Globalization.CultureInfo.InvariantCulture, out var mx)) v = Math.Min(mx, v);
+            Set(v);
+        }
+    }
+}

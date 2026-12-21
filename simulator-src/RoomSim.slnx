@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RoomSim.Cli/RoomSim.Cli.csproj" />
+    <Project Path="src/RoomSim.Core/RoomSim.Core.csproj" />
+    <Project Path="src/RoomSim.Web/RoomSim.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RoomSim.Tests/RoomSim.Tests.csproj" />
+  </Folder>
+</Solution>

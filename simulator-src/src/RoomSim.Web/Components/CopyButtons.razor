@@ -1,0 +1,18 @@
+@inject IJSRuntime JS
+<div class="copyrow">
+    <button type="button" class="btn ghost sm" @onclick="Copy">Copy @Label</button>
+    <button type="button" class="btn ghost sm" @onclick="Download">Download @FileName</button>
+    @if (msg != "") { <span class="muted small" role="status">@msg</span> }
+</div>
+@code {
+    [Parameter] public string Label { get; set; } = "CSV";
+    [Parameter] public string FileName { get; set; } = "results.csv";
+    [Parameter] public Func<string> Text { get; set; } = () => "";
+    string msg = "";
+    async Task Copy() { var ok = await JS.InvokeAsync<bool>("roomsim.copy", Text()); msg = ok ? "Copied." : "Copy was blocked by the browser."; }
+    async Task Download()
+    {
+        var ok = await JS.InvokeAsync<bool>("roomsim.download", FileName, Text(), FileName.EndsWith(".json") ? "application/json" : "text/csv");
+        msg = ok ? "If nothing downloaded, this viewer blocks downloads: use Copy instead." : "Download blocked here: use Copy instead.";
+    }
+}

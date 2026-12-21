@@ -1,0 +1,380 @@
+@inject AppState S
+
+<section class="band">
+    <h2>Rooms needed: what is "satisfactory"?</h2>
+    <p class="sub">Set two targets. The <b>wait target</b> sets the fewest rooms a placement method can run with: close one more and waits break. The <b>utilization target</b> sets the most rooms: keep one more open and utilization falls below target. Room counts in between are satisfactory. Every patient, provider and visit stays the same; standard rooms close one at a time and rooms with special equipment always stay open. Each method is run on the same simulated days, under three sets of assumptions.</p>
+    <RunBar Running="running" Progress="progress" ProgressText="@label" OnRun="Run"
+            Stale="@(res != null && S.RoomsVersion != S.SettingsVersion)" RunLabel="@(res == null ? "Find satisfactory rooms" : "Run again")">
+        <label class="ctl">Wait target: 90th pct ≤ (min) <input type="number" min="5" max="120" @bind="limit" /></label>
+        <label class="ctl">Utilization target ≥ (%) <input type="number" min="0" max="99" @bind="utilPct" /></label>
+        <label class="ctl">Providers added <input type="number" min="0" max="20" @bind="extraProv" /></label>
+        <label class="ctl">Days per step <input type="number" min="5" max="200" @bind="days" /></label>
+    </RunBar>
+    <label class="toggle"><input type="checkbox" checked="@(!examOnly)" @onchange='e => examOnly = !(bool)e.Value!' /> Include procedure rooms (procedure chair, scope) and their patients</label>
+    <p class="muted small" style="margin:2px 0 10px">Off: wait and utilization count only exam rooms and the patients who don't need procedure equipment, and room counts are exam rooms. No rerun needed. On plain exam rooms the methods come out about even, because the model gives the magnet board perfect, instant room status; see How it works.</p>
+    @if (error != "") { <div class="warn">@error</div> }
+
+    <details class="assume" open="@(res == null)">
+        <summary>How rooms are chosen, and the three assumption sets</summary>
+        <p class="small">Closing order: @string.Join(", ", RoomsNeeded.CloseOrder(S.Config)). Each step closes a standard room from the team that still has the most rooms open, choosing the one farthest from that team's desk. "Providers added" adds providers in team order (A, B, C…) before the search, to see how the window moves with a bigger roster.</p>
+        <table class="tbl stack">
+            <thead><tr><th>Set</th><th>What changes</th></tr></thead>
+            <tbody>
+                @foreach (var a in Sets) { <tr><td><b>@a.Name</b></td><td>@a.What</td></tr> }
+            </tbody>
+        </table>
+    </details>
+
+    @if (res is null)
+    {
+        <div class="empty">Find satisfactory rooms to compare the four placement methods against both targets. Takes about 20 to 40 seconds.</div>
+    }
+    else
+    {
+        var asSet = res[Sets[1].Name];
+        int allRooms = asSet.Max(p => N(p)), fewest = res.Values.SelectMany(v => v).Min(p => N(p));
+        <div class="finding">
+            <p style="margin:0 0 8px"><b>Targets: 90% of @(examOnly ? "exam-room patients" : "patients") wait @resLimit min or less for a room, and @RoomWord are in use at least @resUtil% of scheduled hours</b> (@resProviders providers, @allRooms @RoomWord available@(examOnly ? "; procedure rooms and their patients left out" : "")).</p>
+            <p style="margin:0 0 8px">@Lead(allRooms)</p>
+            <div class="scroll">
+                <table class="tbl stack lbl">
+                    <thead><tr><th>Placement method</th>@foreach (var a in Sets) { <th class="num">@a.Name</th> }<th class="num">Fewest rooms for the wait (as set): used, p90</th></tr></thead>
+                    <tbody>
+                        @foreach (var pol in PolicyInfo.All)
+                        {
+                            var w1 = Satisfactory.Window(asSet, pol, resLimit, resUtil / 100.0, examOnly);
+                            <tr>
+                                <td class="nowrap" data-label="Method"><i class="pdot" style="background:@AppState.PolicyColor(pol)"></i>@PolicyInfo.Short(pol)</td>
+                                @foreach (var a in Sets)
+                                {
+                                    var w = Satisfactory.Window(res[a.Name], pol, resLimit, resUtil / 100.0, examOnly);
+                                    <td class="num @(w.Satisfactory ? "best" : "")" data-label="@a.Name">@WinText(w, allRooms)</td>
+                                }
+                                <td class="num" data-label="Fewest rooms for the wait (as set)">@(w1.Floor is null ? "–" : $"{w1.Floor} {RoomWord}, {w1.UtilAtFloor:0%}, {w1.WaitAtFloor:0} min")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="muted small" style="margin:6px 0 0">Bold: room counts that meet both targets. "Needs N, too few for X%" means the wait target needs N rooms, but utilization only reaches the target with fewer. Placeholder data: ranges to test, not a decision to close rooms. The model is checked against measured Nemours data in Phase 2 (Prove).</p>
+        </div>
+
+        <h3 class="h3">Satisfactory rooms by placement method</h3>
+        <div class="legend">
+            <span>Each method has three lines: good days, as set, rough days. Bar = rooms that meet both · ● fewest rooms for the wait target · ○ most rooms for the utilization target</span>
+        </div>
+        @WindowChart(allRooms, fewest)
+
+        <h3 class="h3">Utilization as rooms close (as set)</h3>
+        <LineChart Data="Series(asSet, p => Ut(p) * 100)" XMin="-allRooms" XMax="-fewest" YMin="0" YMax="100" XTicks="Xs(allRooms, fewest)"
+                   YTicks="new double[] { 0, 25, 50, 75, 100 }" YFmt="Fmt.Pct0" XFmt="OpenFmt" TipXFmt="OpenTip"
+                   HLines="UtilLine()" ValueFmt="Fmt.Pct0" Buckets="allRooms - fewest + 1"
+                   Title="Utilization by number of rooms open, four placement methods" />
+
+        <h3 class="h3">Wait for a room (90th percentile) as rooms close (as set)</h3>
+        <LineChart Data="Series(asSet, p => Wt(p))" XMin="-allRooms" XMax="-fewest" YMin="0" YMax="@Ceil(Math.Min(180, asSet.Max(p => Wt(p))))" XTicks="Xs(allRooms, fewest)"
+                   YTicks="Ticks(Ceil(Math.Min(180, asSet.Max(p => Wt(p)))))" XFmt="OpenFmt" TipXFmt="OpenTip" YLabel="minutes"
+                   HLines="LimitLine()" ValueFmt="Fmt.Min0" Buckets="allRooms - fewest + 1"
+                   Title="90th percentile wait by number of rooms open, four placement methods" />
+        <p class="muted small">X axis: @RoomWord open, all @allRooms on the left. Same patients at every step. Waits above 180 min are cut off.</p>
+
+        <h3 class="h3">Table (as set)</h3>
+        <div class="scroll">
+            <table class="tbl">
+                <thead><tr><th class="num">Rooms open</th><th>Closed so far</th>
+                    @foreach (var pol in PolicyInfo.All) { <th class="num">@PolicyInfo.Short(pol): used / p90</th> }</tr></thead>
+                <tbody>
+                    @foreach (var x in asSet.Select(p => p.RoomsOpen).Distinct().OrderByDescending(x => x))
+                    {
+                        <tr>
+                            <td class="num">@N(asSet.First(q => q.RoomsOpen == x))</td><td>@asSet.First(p => p.RoomsOpen == x).Closed</td>
+                            @foreach (var pol in PolicyInfo.All)
+                            {
+                                var p = asSet.First(q => q.RoomsOpen == x && q.Policy == pol);
+                                bool ok = Wt(p) <= resLimit && Ut(p) * 100 >= resUtil;
+                                <td class="num @(ok ? "best" : "")">@Ut(p).ToString("0%") / @Wt(p).ToString("0")@(ok ? " ✓" : "")</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="muted small">✓ meets both targets. Results from few days per step are noisy: a step that dips and rises again is noise, not a real effect.</p>
+    }
+</section>
+
+<section class="band">
+    <h2>More providers: when do you need more rooms?</h2>
+    <p class="sub">Adds providers one at a time, rotating through the teams, and for each roster finds the fewest rooms that keep the 90th percentile wait for a room at or under your limit with recommender v2. Two answers per roster: keeping today's room layout, and allowing the room mix to change (for example, converting a standard room to a procedure room). Uses the same wait target and days per step as above, and the same three assumption sets. It looks at the wait target only.</p>
+    <RunBar Running="tRunning" Progress="tProgress" ProgressText="@tLabel" OnRun="RunThreshold"
+            Stale="@(tRes != null && S.ThresholdVersion != S.SettingsVersion)" RunLabel="@(tRes == null ? "Find the threshold" : "Run again")">
+        <label class="ctl">Providers to add <input type="number" min="1" max="20" @bind="maxExtra" /></label>
+        <label class="ctl">Rooms that may be added <input type="number" min="0" max="10" @bind="maxAdd" /></label>
+    </RunBar>
+    @if (tError != "") { <div class="warn">@tError</div> }
+    @if (tRes is null)
+    {
+        <div class="empty">Find the threshold to chart rooms needed against providers. Takes about 30 to 60 seconds.</div>
+    }
+    else
+    {
+        var asSetT = tRes[Sets[1].Name];
+        int roomsToday = asSetT[0].RoomsToday, prov0 = asSetT[0].Providers, provN = asSetT[^1].Providers;
+        <div class="finding">
+            <p style="margin:0 0 6px"><b>With today's @roomsToday rooms</b>, keeping the 90th percentile wait at or under @tLimit min (model-based range across the three sets; today's roster is @prov0):</p>
+            <ul class="caps">
+                <li><b>Same room layout:</b> @MaxText(Sets.Select(a => MaxProviders(tRes[a.Name], p => p.SameMixNeeded, roomsToday)).ToList(), provN)</li>
+                <li><b>Room mix adjusted:</b> @MaxText(Sets.Select(a => MaxProviders(tRes[a.Name], p => p.RoomsNeeded, roomsToday)).ToList(), provN)@MixNote(asSetT)</li>
+                @if (asSetT[^1].RoomsNeeded is int lastNeed && lastNeed > roomsToday)
+                {
+                    <li><b>Past that, more rooms are needed:</b> as set, @provN providers need @lastNeed rooms. The table shows each roster.</li>
+                }
+            </ul>
+            <p class="muted small" style="margin:6px 0 0">Placeholder data. Providers are added in team order, which may not be how Nemours would hire. A capacity range comes in Phase 2 (Prove), from a model calibrated on Nemours history and pilot data.</p>
+        </div>
+
+        <h3 class="h3">Rooms needed by number of providers</h3>
+        <LineChart Data="ThresholdSeries()" XMin="prov0" XMax="Math.Max(provN, prov0 + 1)" YMin="0" YMax="@(Ceil(Math.Max(roomsToday, tRes.Values.SelectMany(v => v).Max(p => p.RoomsNeeded ?? 0)) + 2))"
+                   XTicks="asSetT.Select(p => (double)p.Providers)" YTicks="Ticks(Ceil(Math.Max(roomsToday, tRes.Values.SelectMany(v => v).Max(p => p.RoomsNeeded ?? 0)) + 2))"
+                   XFmt="Fmt.Num0" YLabel="rooms" HLines="TodayLine(roomsToday)" ValueFmt="Fmt.Num0" Buckets="asSetT.Count"
+                   Title="Fewest rooms that keep waits within the limit, by number of providers, room mix adjusted" />
+        <p class="muted small">Room mix adjusted. Above the dashed line, the roster needs more rooms than the clinic has today.</p>
+
+        <h3 class="h3">Table</h3>
+        <div class="scroll">
+            <table class="tbl">
+                <thead><tr><th class="num">Providers</th><th>Added</th>
+                    <th class="num">Same layout (as set)</th>
+                    @foreach (var a in Sets) { <th class="num">@a.Name: rooms, mix adjusted</th> }
+                    <th>Mix change (as set)</th><th class="num">Utilization (as set)</th></tr></thead>
+                <tbody>
+                    @for (int i = 0; i < asSetT.Count; i++)
+                    {
+                        var p = asSetT[i];
+                        <tr>
+                            <td class="num">@p.Providers</td><td>@p.Added</td>
+                            <td class="num @(p.SameMixNeeded is null || p.SameMixNeeded > roomsToday ? "over" : "")">@(p.SameMixNeeded?.ToString() ?? "over")</td>
+                            @foreach (var a in Sets)
+                            {
+                                var q = tRes[a.Name].ElementAtOrDefault(i);
+                                <td class="num @(q?.RoomsNeeded is null || q.RoomsNeeded > roomsToday ? "over" : "")">@(q?.RoomsNeeded?.ToString() ?? "more than tested")</td>
+                            }
+                            <td>@MixText(p)</td>
+                            <td class="num">@(p.RoomsNeeded is null ? "" : p.RoomUtil.ToString("0%"))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="muted small">Struck through: more rooms than today, or over the limit even with all of today's rooms. "Mix change" lists rooms of a special kind added; when standard rooms are closed at the same time, that is the same as converting them.</p>
+    }
+</section>
+@code {
+    static Assumption[] Sets => Assumption.Sets;
+
+    bool examOnly;
+    double Wt(RoomsPoint p) => examOnly ? p.WaitRoomP90Exam : p.WaitRoomP90;
+    double Ut(RoomsPoint p) => examOnly ? p.RoomUtilExam : p.RoomUtil;
+    int N(RoomsPoint p) => examOnly ? p.ExamRoomsOpen : p.RoomsOpen;
+    string RoomWord => examOnly ? "exam rooms" : "rooms";
+
+    int days = 20, limit = 30, utilPct = 60, extraProv = 0;
+    int resLimit = 30, resUtil = 60, resProviders;
+    bool running; double progress; string label = "", error = "";
+    Dictionary<string, List<RoomsPoint>>? res;
+
+    protected override void OnInitialized()
+    {
+        if (S.RoomsSets is { } saved) { res = saved; resLimit = S.RoomsLimit; resUtil = S.RoomsUtil; resProviders = S.RoomsProviders; limit = resLimit; utilPct = resUtil; extraProv = S.RoomsExtra; }
+        if (S.ThresholdSets is { } ts) { tRes = ts; tLimit = S.ThresholdLimit; }
+    }
+
+    async Task Run()
+    {
+        error = "";
+        var errs = S.Config.Validate();
+        if (errs.Count > 0) { error = string.Join(" ", errs); return; }
+        running = true; progress = 0;
+        try
+        {
+            int ver = S.SettingsVersion, lim = Math.Clamp(limit, 1, 600), up = Math.Clamp(utilPct, 0, 99), ex = Math.Clamp(extraProv, 0, 20);
+            var outp = new Dictionary<string, List<RoomsPoint>>();
+            int provs = 0;
+            for (int i = 0; i < Sets.Length; i++)
+            {
+                var cfg = S.Config.Clone(); Sets[i].Apply(cfg);
+                for (int j = 0; j < ex; j++) cfg.Teams[j % cfg.Teams.Count].Providers++;
+                provs = cfg.Teams.Sum(t => t.Providers);
+                int k = i; label = Sets[i].Name;
+                outp[Sets[i].Name] = await Satisfactory.SweepAsync(cfg, Math.Clamp(days, 1, 200), 1, PolicyInfo.All, lim, up / 100.0,
+                    async f => { progress = (k + f) / Sets.Length; StateHasChanged(); await Task.Delay(1); });
+            }
+            res = outp; resLimit = lim; resUtil = up; resProviders = provs;
+            S.RoomsSets = res; S.RoomsLimit = resLimit; S.RoomsUtil = resUtil; S.RoomsProviders = provs; S.RoomsExtra = ex; S.RoomsVersion = ver;
+        }
+        catch (Exception ex) { error = "Run failed: " + ex.Message; }
+        running = false;
+    }
+
+    string WinText(RoomWindow w, int allRooms)
+    {
+        if (w.Floor is null) return $"over at {allRooms}";
+        if (w.Satisfactory) return w.Floor == w.Ceiling ? $"{w.Floor} {RoomWord}" : $"{w.Floor}–{w.Ceiling} {RoomWord}";
+        if (w.Ceiling is null) return $"needs {w.Floor}, never {resUtil}%";
+        return $"needs {w.Floor}, too few for {resUtil}%";
+    }
+
+    string Lead(int allRooms)
+    {
+        var asSet = res![Sets[1].Name];
+        var wins = PolicyInfo.All.Select(p => Satisfactory.Window(asSet, p, resLimit, resUtil / 100.0, examOnly)).ToList();
+        var ok = wins.Where(w => w.Satisfactory).ToList();
+        string Names(IEnumerable<RoomWindow> ws) { var n = ws.Select(w => PolicyInfo.Short(w.Policy)).ToList(); return n.Count <= 1 ? string.Join("", n) : string.Join(", ", n.Take(n.Count - 1)) + " and " + n[^1]; }
+        if (ok.Count == 0)
+        {
+            var best = wins.Where(w => w.Floor != null).OrderBy(w => w.Floor).FirstOrDefault();
+            return best == null
+                ? $"As set, no placement method keeps the wait target even with all {allRooms} {RoomWord}."
+                : $"As set, no placement method meets both targets. The closest is {PolicyInfo.Short(best.Policy)}: it needs {best.Floor} {RoomWord} for the wait target, where utilization is {best.UtilAtFloor:0%}.";
+        }
+        int minFloor = ok.Min(w => w.Floor!.Value);
+        var leaders = ok.Where(w => w.Floor == minFloor).ToList();
+        var notOk = wins.Where(w => !w.Satisfactory).ToList();
+        string rest = notOk.Count == 0 ? "" : $" {Names(notOk)} cannot meet both with these patients.";
+        return $"As set, {Names(leaders)} {(leaders.Count > 1 ? "meet" : "meets")} both targets with as few as {minFloor} {RoomWord} ({leaders[0].UtilAtFloor:0%} used, p90 wait {leaders[0].WaitAtFloor:0} min).{rest}";
+    }
+
+    RenderFragment WindowChart(int allRooms, int fewest) => __builder =>
+    {
+        const int W = 760, L = 200, R = 20, rowH = 46, top = 22;
+        int lo = fewest, hi = allRooms + 1;   // hi slot = "over"
+        double X(double v) => L + (v - lo + 0.5) / (hi - lo + 1) * (W - L - R);
+        int H = top + PolicyInfo.All.Length * rowH + 8;
+        <svg viewBox="0 0 @W @H" class="chart" role="img" aria-label="Satisfactory room windows by placement method and assumption set">
+            @for (int v = lo; v <= hi; v++)
+            {
+                <g><line x1="@X(v)" x2="@X(v)" y1="@top" y2="@(H - 8)" stroke="#e3e8ee" stroke-width="1" />
+                <text x="@X(v)" y="14" text-anchor="middle" font-size="12" fill="#5b6b7a">@(v == hi ? "over" : v.ToString())</text></g>
+            }
+            @for (int r = 0; r < PolicyInfo.All.Length; r++)
+            {
+                var pol = PolicyInfo.All[r];
+                int y0 = top + r * rowH;
+                <g><text x="4" y="@(y0 + rowH / 2 + 4)" font-size="13" font-weight="600" fill="#1d2b36">@PolicyInfo.Short(pol)</text></g>
+                @for (int i = 0; i < Sets.Length; i++)
+                {
+                    var a = Sets[i];
+                    var w = Satisfactory.Window(res![a.Name], pol, resLimit, resUtil / 100.0, examOnly);
+                    string col = AppState.PolicyColor(pol);
+                    double y = y0 + 10 + i * 12;
+                    string tip = $"{PolicyInfo.Short(pol)}, {a.Name}: {WinText(w, allRooms)}";
+                    <g>
+                        <title>@tip</title>
+                        <text x="@(L - 8)" y="@(y + 3.5)" text-anchor="end" font-size="10.5" fill="#5b6b7a">@ShortSet(i)</text>
+                        @if (w.Satisfactory)
+                        {
+                            <rect x="@(X(w.Floor!.Value) - 6)" y="@(y - 4)" width="@(X(w.Ceiling!.Value) - X(w.Floor!.Value) + 12)" height="8" rx="4" fill="@col" />
+                        }
+                        else if (w.Floor is int fl && w.Ceiling is int ce)
+                        {
+                            <line x1="@X(ce)" x2="@X(fl)" y1="@y" y2="@y" stroke="@col" stroke-width="2" stroke-dasharray="3 3" />
+                        }
+                        @if (w.Floor is int f2)
+                        {
+                            <circle cx="@X(f2)" cy="@y" r="4.5" fill="@col" stroke="#fff" stroke-width="1.5" />
+                        }
+                        else
+                        {
+                            <circle cx="@X(hi)" cy="@y" r="4.5" fill="@col" stroke="#fff" stroke-width="1.5" />
+                        }
+                        @if (w.Ceiling is int c2)
+                        {
+                            <circle cx="@X(c2)" cy="@y" r="4" fill="#fff" stroke="@col" stroke-width="2" />
+                        }
+                    </g>
+                }
+            }
+        </svg>
+    };
+
+    List<LineChart.Series> Series(List<RoomsPoint> pts, Func<RoomsPoint, double> f) => PolicyInfo.All.Select(pol =>
+        new LineChart.Series(PolicyInfo.Short(pol), AppState.PolicyColor(pol),
+            pts.Where(p => p.Policy == pol).Select(p => (-(double)N(p), Math.Min(180, f(p)))).ToList(), Markers: true)).ToList();
+
+    static string ShortSet(int i) => i switch { 0 => "good days", 1 => "as set", _ => "rough days" };
+    static IEnumerable<double> Xs(int all, int fewest) { for (int x = all; x >= fewest; x--) yield return -x; }
+    static string OpenFmt(double v) => (-v).ToString("0");
+    static string OpenTip(double v) => (-v).ToString("0") + " rooms open";
+    List<LineChart.HLine> LimitLine() => new() { new(resLimit, $"Wait target: {resLimit} min") };
+    List<LineChart.HLine> UtilLine() => new() { new(resUtil, $"Utilization target: {resUtil}%"), new(40, "Measured baseline ~40%") };
+    static double Ceil(double v) => Math.Max(10, Math.Ceiling(v / 10) * 10);
+    static IEnumerable<double> Ticks(double max) { double step = max > 100 ? 30 : max > 40 ? 20 : 10; for (double v = 0; v <= max; v += step) yield return v; }
+
+    int maxExtra = 8, maxAdd = 4, tLimit = 30;
+    bool tRunning; double tProgress; string tLabel = "", tError = "";
+    Dictionary<string, List<ThresholdPoint>>? tRes;
+
+    async Task RunThreshold()
+    {
+        tError = "";
+        var errs = S.Config.Validate();
+        if (errs.Count > 0) { tError = string.Join(" ", errs); return; }
+        tRunning = true; tProgress = 0;
+        try
+        {
+            int ver = S.SettingsVersion, lim = Math.Clamp(limit, 1, 600);
+            var outp = new Dictionary<string, List<ThresholdPoint>>();
+            for (int i = 0; i < Sets.Length; i++)
+            {
+                var cfg = S.Config.Clone(); Sets[i].Apply(cfg);
+                int k = i; tLabel = Sets[i].Name;
+                outp[Sets[i].Name] = await ProviderRoomThreshold.SweepAsync(cfg, Math.Clamp(days, 1, 200), 1, Math.Clamp(maxExtra, 1, 20), Math.Clamp(maxAdd, 0, 10),
+                    Policy.Lookahead, lim, async f => { tProgress = (k + f) / Sets.Length; StateHasChanged(); await Task.Delay(1); });
+            }
+            tRes = outp; tLimit = lim;
+            S.ThresholdSets = tRes; S.ThresholdLimit = tLimit; S.ThresholdVersion = ver;
+        }
+        catch (Exception ex) { tError = "Run failed: " + ex.Message; }
+        tRunning = false;
+    }
+
+    /// <summary>Largest roster that fits in today's rooms, counting only up to the first roster that does not.
+    /// (null, _) = even today's roster does not fit. AtLeast = every roster tested fit.</summary>
+    static (int? N, bool AtLeast) MaxProviders(List<ThresholdPoint> pts, Func<ThresholdPoint, int?> need, int rooms)
+    {
+        ThresholdPoint? lastOk = null;
+        foreach (var p in pts) { if (need(p) is int n && n <= rooms) lastOk = p; else break; }
+        return lastOk == null ? (null, false) : (lastOk.Providers, lastOk == pts[^1]);
+    }
+
+    static string MaxText(List<(int? N, bool AtLeast)> caps, int provN)
+    {
+        var ok = caps.Where(c => c.N is not null).ToList();
+        if (ok.Count == 0) return "not even today's roster stays within the limit";
+        int lo = ok.Min(c => c.N!.Value), hi = ok.Max(c => c.N!.Value);
+        string hiTxt = ok.Any(c => c.AtLeast && c.N == hi) ? $"{hi}+ (the most tested)" : hi.ToString();
+        string tail = caps.Any(c => c.N is null) ? ", and fewer than today's roster on rough days" : "";
+        return (lo == hi ? $"up to {hiTxt} providers" : $"{lo} to {hiTxt} providers") + tail;
+    }
+
+    static string MixNote(List<ThresholdPoint> pts)
+    {
+        var kinds = pts.SelectMany(p => p.RoomsAdded).Distinct().ToList();
+        return kinds.Count == 0 ? "" : $" (as set, by adding or converting: {string.Join(", ", kinds)})";
+    }
+
+    static string MixText(ThresholdPoint p)
+    {
+        if (p.RoomsNeeded is null) return "";
+        if (p.RoomsAdded.Count == 0) return "none";
+        return "+" + string.Join(", +", p.RoomsAdded.Select(k => k + " room")) + (p.StandardClosed > 0 ? $"; {p.StandardClosed} standard closed" : "");
+    }
+
+    List<LineChart.Series> ThresholdSeries() => Sets.Select(a => new LineChart.Series(a.Name, a.Color,
+        tRes![a.Name].Where(p => p.RoomsNeeded is not null).Select(p => ((double)p.Providers, (double)p.RoomsNeeded!.Value)).ToList(),
+        Dashed: a.Dashed, Markers: true)).ToList();
+
+    static List<LineChart.HLine> TodayLine(int rooms) => new() { new(rooms, $"Rooms today: {rooms}") };
+
+
+}

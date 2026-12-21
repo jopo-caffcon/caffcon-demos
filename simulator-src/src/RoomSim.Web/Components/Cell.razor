@@ -1,0 +1,17 @@
+@* Compact number input for table cells. *@
+<input class="cell" type="number" step="@Step" min="@Min" max="@Max" value="@V.ToString(System.Globalization.CultureInfo.InvariantCulture)" @onchange="Changed" />
+@code {
+    [Parameter] public double V { get; set; }
+    [Parameter] public Action<double> Set { get; set; } = _ => { };
+    [Parameter] public string Step { get; set; } = "any";
+    [Parameter] public string Min { get; set; } = "0";
+    [Parameter] public string? Max { get; set; }
+    void Changed(ChangeEventArgs e)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        if (!double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float, inv, out var v)) return;
+        v = Math.Max(double.Parse(Min, inv), v);
+        if (Max != null) v = Math.Min(double.Parse(Max, inv), v);
+        Set(v);
+    }
+}
