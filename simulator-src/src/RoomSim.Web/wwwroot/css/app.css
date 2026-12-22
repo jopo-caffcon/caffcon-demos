@@ -291,3 +291,8 @@ main.wide .floor-top { margin-bottom: 6px; }
     .floors .kpis { flex-wrap: nowrap; gap: 14px; }
     .floors .kpis span { font-size: 12px; white-space: nowrap; }
 }
+
+/* room use and waits together */
+.cw-pick { max-width: 420px; font-size: 15px; color: var(--ink); margin: 8px 0; }
+.cw-pick input { padding: 0; accent-color: var(--primary); }
+.cw-tbl { max-width: 760px; }

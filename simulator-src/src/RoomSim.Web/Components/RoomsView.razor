@@ -48,6 +48,10 @@
             <p class="muted small" style="margin:6px 0 0">Bold: room counts that meet both targets. "Needs N, too few for X%" means waits need N rooms, but utilization only reaches the target with fewer.</p>
         </div>
 
+        <h3 class="h3">Room use and waits together (as set)</h3>
+        <p class="sub">Each small dot is a number of rooms open. Moving right, rooms are used more. Moving up, patients wait longer. Slide to pick a number of rooms, and the large dots show where each method lands.</p>
+        <CapacityWaitChart Data="Combined(asSet)" UtilTarget="resUtil" WaitTarget="resLimit" />
+
         <h3 class="h3">Room range by method</h3>
         <div class="legend">
             <span>Bar: room counts that meet both targets · ● fewest rooms for the wait target · ○ most rooms for the utilization target</span>
@@ -303,6 +307,10 @@
     List<LineChart.Series> Series(List<RoomsPoint> pts, Func<RoomsPoint, double> f) => PolicyInfo.All.Select(pol =>
         new LineChart.Series(PolicyInfo.Short(pol), AppState.PolicyColor(pol),
             pts.Where(p => p.Policy == pol).Select(p => (-(double)N(p), Math.Min(180, f(p)))).ToList(), Markers: true)).ToList();
+
+    List<CapacityWaitChart.Line> Combined(List<RoomsPoint> pts) => PolicyInfo.All.Select(pol =>
+        new CapacityWaitChart.Line(PolicyInfo.Short(pol), AppState.PolicyColor(pol),
+            pts.Where(p => p.Policy == pol).OrderByDescending(N).Select(p => new CapacityWaitChart.Point(N(p), Ut(p) * 100, Wt(p))).ToList())).ToList();
 
     static string ShortSet(int i) => i switch { 0 => "good days", 1 => "as set", _ => "rough days" };
     static IEnumerable<double> Xs(int all, int fewest) { for (int x = all; x >= fewest; x--) yield return -x; }

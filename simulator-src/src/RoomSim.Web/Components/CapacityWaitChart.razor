@@ -1,0 +1,81 @@
+@* Room utilization against wait, one line per method. Each small dot is a number of rooms open; the large dots mark the number picked. *@
+<div class="legend">
+    @foreach (var s in Data) { <span><i style="background:@s.Color"></i>@s.Name</span> }
+</div>
+<label class="ctl cw-pick">
+    <span>Rooms open: <b>@Picked</b></span>
+    <input type="range" min="@Fewest" max="@All" step="1" value="@Picked" @oninput="e => pick = int.Parse(e.Value!.ToString()!)" aria-label="Rooms open" />
+</label>
+<div class="chart"><div class="chart-scroll">
+    <svg viewBox="0 0 @W @H" role="img" aria-label="Room utilization against 90th percentile wait, by number of rooms open" class="lc">
+        <defs><clipPath id="cw-clip"><rect x="@L" y="@T" width="@(W - L - R)" height="@(H - T - B)" /></clipPath></defs>
+        <rect x="@F(X(UtilTarget))" y="@F(Y(WaitTarget))" width="@F(W - R - X(UtilTarget))" height="@F(H - B - Y(WaitTarget))" class="yband" />
+        <g><text x="@(W - R - 8)" y="@(H - B - 10)" text-anchor="end" class="band-lbl">Meets both targets</text></g>
+        @for (double v = 0; v <= YMax; v += 30)
+        {
+            <line x1="@L" x2="@(W - R)" y1="@F(Y(v))" y2="@F(Y(v))" class="grid" />
+            <g><text x="@(L - 8)" y="@F(Y(v) + 4)" text-anchor="end" class="tick">@v</text></g>
+        }
+        @for (double u = XMin; u <= XMax; u += 10)
+        {
+            <g><text x="@F(X(u))" y="@(H - B + 18)" text-anchor="middle" class="tick">@(u)%</text></g>
+        }
+        <line x1="@L" x2="@(W - R)" y1="@(H - B)" y2="@(H - B)" class="axis" />
+        <line x1="@L" x2="@(W - R)" y1="@F(Y(WaitTarget))" y2="@F(Y(WaitTarget))" class="hline" />
+        <line x1="@F(X(UtilTarget))" x2="@F(X(UtilTarget))" y1="@T" y2="@(H - B)" class="hline" />
+        <g><text x="@F(X(UtilTarget) + 6)" y="@(T + 12)" class="band-lbl">Utilization target: @UtilTarget%</text></g>
+        <g><text x="@(W - R)" y="@F(Y(WaitTarget) - 6)" text-anchor="end" class="band-lbl">Wait target: @WaitTarget min</text></g>
+        <g><text x="@L" y="@(T - 10)" class="tick">Wait for a room, 90th percentile (minutes)</text></g>
+        <g><text x="@(W - R)" y="@(H - 6)" text-anchor="end" class="tick">Room utilization</text></g>
+        <g clip-path="url(#cw-clip)">
+            @foreach (var s in Data)
+            {
+                <polyline points="@string.Join(" ", s.Points.Select(p => F(X(p.Util)) + "," + F(Yraw(p.Wait))))" fill="none" stroke="@s.Color" stroke-width="2" stroke-linejoin="round" />
+                @foreach (var p in s.Points)
+                {
+                    <circle cx="@F(X(p.Util))" cy="@F(Yraw(p.Wait))" r="3.5" fill="@s.Color"><title>@s.Name, @p.Rooms rooms open: @p.Util.ToString("0")% used, @p.Wait.ToString("0") min</title></circle>
+                }
+            }
+        </g>
+        @foreach (var (s, p) in Marks().Where(m => m.P.Wait <= YMax))
+        {
+            <circle cx="@F(X(p.Util))" cy="@F(Y(p.Wait))" r="9" fill="@s.Color" stroke="#17222b" stroke-width="2.5" />
+        }
+    </svg>
+</div></div>
+<div class="scroll">
+    <table class="tbl cw-tbl">
+        <thead><tr><th>With @Picked rooms open</th><th class="num">Utilization</th><th class="num">Wait for a room, 90th percentile</th></tr></thead>
+        <tbody>
+            @foreach (var (s, p) in Marks())
+            {
+                <tr><td><i class="pdot" style="background:@s.Color"></i>@s.Name</td><td class="num">@p.Util.ToString("0")%</td><td class="num">@p.Wait.ToString("0") min@(p.Wait > YMax ? " (above the chart)" : "")</td></tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    public sealed record Point(int Rooms, double Util, double Wait);
+    public sealed record Line(string Name, string Color, IReadOnlyList<Point> Points);
+
+    [Parameter] public List<Line> Data { get; set; } = new();
+    [Parameter] public int UtilTarget { get; set; }
+    [Parameter] public int WaitTarget { get; set; }
+
+    const int W = 760, H = 400, L = 48, R = 16, T = 34, B = 44;
+    int? pick;
+    int All => Data.SelectMany(s => s.Points).Max(p => p.Rooms);
+    int Fewest => Data.SelectMany(s => s.Points).Min(p => p.Rooms);
+    int Picked => Math.Clamp(pick ?? All, Fewest, All);
+
+    double XMin => Math.Floor(Math.Min(UtilTarget, Data.SelectMany(s => s.Points).Min(p => p.Util)) / 10) * 10;
+    double XMax => Math.Min(100, Math.Ceiling((Math.Max(UtilTarget, Data.SelectMany(s => s.Points).Max(p => p.Util)) + 1) / 10) * 10);
+    // waits climb steeply once rooms run out, so the scale stops at 2 hours (or just past a higher wait target)
+    double YMax => Math.Max(120, Math.Ceiling((WaitTarget + 1) / 30.0) * 30);
+    double X(double u) => L + (u - XMin) / Math.Max(1, XMax - XMin) * (W - L - R);
+    double Yraw(double w) => H - B - w / YMax * (H - T - B);
+    double Y(double w) => Yraw(Math.Clamp(w, 0, YMax));
+    static string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    IEnumerable<(Line S, Point P)> Marks() => Data.Select(s => (s, s.Points.FirstOrDefault(p => p.Rooms == Picked))).Where(m => m.Item2 is not null).Select(m => (m.s, m.Item2!));
+}
