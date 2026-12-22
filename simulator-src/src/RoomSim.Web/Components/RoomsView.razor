@@ -51,25 +51,13 @@
         <h3 class="h3">Room use and waits together (as set)</h3>
         <p class="sub">Each small dot is a number of rooms open. Moving right, rooms are used more. Moving up, patients wait longer. Slide to pick a number of rooms, and the large dots show where each method lands.</p>
         <CapacityWaitChart Data="Combined(asSet)" UtilTarget="resUtil" WaitTarget="resLimit" />
+        <p class="muted small">Same patients at every step. A line that leaves the top of the chart means longer waits than the chart shows.</p>
 
         <h3 class="h3">Room range by method</h3>
         <div class="legend">
             <span>Bar: room counts that meet both targets · ● fewest rooms for the wait target · ○ most rooms for the utilization target</span>
         </div>
         @WindowChart(allRooms, fewest)
-
-        <h3 class="h3">Utilization as rooms close (as set)</h3>
-        <LineChart Data="Series(asSet, p => Ut(p) * 100)" XMin="-allRooms" XMax="-fewest" YMin="0" YMax="100" XTicks="Xs(allRooms, fewest)"
-                   YTicks="new double[] { 0, 25, 50, 75, 100 }" YFmt="Fmt.Pct0" XFmt="OpenFmt" TipXFmt="OpenTip"
-                   HLines="UtilLine()" ValueFmt="Fmt.Pct0" Buckets="allRooms - fewest + 1"
-                   Title="Utilization by number of rooms open, three methods" />
-
-        <h3 class="h3">Wait for a room (90th percentile) as rooms close (as set)</h3>
-        <LineChart Data="Series(asSet, p => Wt(p))" XMin="-allRooms" XMax="-fewest" YMin="0" YMax="@Ceil(Math.Min(180, asSet.Max(p => Wt(p))))" XTicks="Xs(allRooms, fewest)"
-                   YTicks="Ticks(Ceil(Math.Min(180, asSet.Max(p => Wt(p)))))" XFmt="OpenFmt" TipXFmt="OpenTip" YLabel="minutes"
-                   HLines="LimitLine()" ValueFmt="Fmt.Min0" Buckets="allRooms - fewest + 1"
-                   Title="90th percentile wait by number of rooms open, three methods" />
-        <p class="muted small">Same patients at every step. Waits above 180 min are cut off.</p>
 
         <h3 class="h3">Table (as set)</h3>
         <div class="scroll">
@@ -304,20 +292,12 @@
         </svg>
     };
 
-    List<LineChart.Series> Series(List<RoomsPoint> pts, Func<RoomsPoint, double> f) => PolicyInfo.All.Select(pol =>
-        new LineChart.Series(PolicyInfo.Short(pol), AppState.PolicyColor(pol),
-            pts.Where(p => p.Policy == pol).Select(p => (-(double)N(p), Math.Min(180, f(p)))).ToList(), Markers: true)).ToList();
 
     List<CapacityWaitChart.Line> Combined(List<RoomsPoint> pts) => PolicyInfo.All.Select(pol =>
         new CapacityWaitChart.Line(PolicyInfo.Short(pol), AppState.PolicyColor(pol),
             pts.Where(p => p.Policy == pol).OrderByDescending(N).Select(p => new CapacityWaitChart.Point(N(p), Ut(p) * 100, Wt(p))).ToList())).ToList();
 
     static string ShortSet(int i) => i switch { 0 => "good days", 1 => "as set", _ => "rough days" };
-    static IEnumerable<double> Xs(int all, int fewest) { for (int x = all; x >= fewest; x--) yield return -x; }
-    static string OpenFmt(double v) => (-v).ToString("0");
-    static string OpenTip(double v) => (-v).ToString("0") + " rooms open";
-    List<LineChart.HLine> LimitLine() => new() { new(resLimit, $"Wait target: {resLimit} min") };
-    List<LineChart.HLine> UtilLine() => new() { new(resUtil, $"Utilization target: {resUtil}%"), new(40, "Measured baseline ~40%") };
     static double Ceil(double v) => Math.Max(10, Math.Ceiling(v / 10) * 10);
     static IEnumerable<double> Ticks(double max) { double step = max > 100 ? 30 : max > 40 ? 20 : 10; for (double v = 0; v <= max; v += step) yield return v; }
 
