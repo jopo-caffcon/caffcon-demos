@@ -10,6 +10,7 @@ Each client project gets its own folder, named after the work rather than the cl
 - `public/room-placement/`: exam room placement project
     - `index.html`: project hub page
     - `simulator/`: room simulator (Blazor WebAssembly), built from `simulator-src/`
+    - `prototype/`: the clickable prototype artboard from the mockups canvas, run standalone (support.js is the canvas runtime; inter font is OFL)
     - `mockups/mockups.pdf`: the mockups canvas printed to PDF, one page per artboard (re-make it when the canvas changes)
 - `simulator-src/`: simulator source (C#/.NET 10)
 
