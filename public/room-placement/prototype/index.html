@@ -2,12 +2,24 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Room assistant prototype</title>
+<title>Room recommender prototype: full screen</title>
 <meta name="robots" content="noindex, nofollow">
-<script>function fit(){document.documentElement.style.zoom=Math.min(1,innerWidth/1440)}addEventListener("resize",fit);addEventListener("DOMContentLoaded",fit);</script>
+<link rel="icon" href="/brand/mark-small-light.svg">
+<script>function fit(){document.documentElement.style.zoom=Math.min(1,innerWidth/1440)}addEventListener("resize",fit);addEventListener("DOMContentLoaded",fit);
+window.demoScenario=function(i){if(i===undefined){var m=/^#s([1-6])$/.exec(location.hash);return m?m[1]-1:0}history.replaceState(null,"","#s"+(i+1));return i};
+addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[data-v]");if(a)a.href=a.href.split("#")[0]+location.hash},true);</script>
 <script src="./support.js"></script>
 </head>
 <body>
+<style>
+.vb{box-sizing:border-box;width:1440px;height:60px;background:#ffffff;border-bottom:1px solid #c4ced6;display:flex;align-items:center;gap:8px;padding:0 24px;font:600 14px Inter,system-ui,sans-serif;color:#17222b}
+.vb img{height:44px;display:block;margin-right:20px}
+.vb a{display:inline-flex;align-items:center;height:44px;padding:0 16px;border-radius:8px;color:#0f5f6b;text-decoration:none}
+.vb a:hover{background:#eaf5f6}
+.vb a[aria-current]{background:#0f6b78;color:#ffffff}
+.vb .bk{margin-left:auto}
+</style>
+<nav class="vb" aria-label="Prototype version"><img src="/brand/logo-name-light.svg" alt="Caffeinated Consulting"><span style="margin-right:6px">Compare versions:</span><a data-v href="./" aria-current=page>Full screen</a><a data-v href="./side-panel">Side panel</a><a data-v href="./corner-widget">Corner widget</a><a class="bk" href="/room-placement/">Back to the demo page</a></nav>
 <x-dc>
 <helmet>
 <link rel="stylesheet" href="./inter.css">
@@ -17,8 +29,12 @@ a{color:#0f5f6b}a:hover{color:#0a434c}
 button,input,select{font-family:inherit}
 button{cursor:pointer}
 .lbl{font-size:12px;font-weight:600;color:#56636e;letter-spacing:0.04em}
-.tile{border-radius:8px;padding:8px;box-sizing:border-box;height:76px;display:flex;flex-direction:column;gap:2px;overflow:hidden}
-.tn{font-size:20px;font-weight:700;line-height:1}
+.tile{border-radius:8px;padding:5px 8px;box-sizing:border-box;height:56px;display:flex;flex-direction:column;gap:2px;overflow:hidden;flex:1 1 0;min-width:0}
+.tr{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.te{margin-left:auto;font-size:11px;font-weight:600;opacity:0.9}
+.tn{font-size:18px;font-weight:700;line-height:1}
+.hall{height:13px;border-radius:4px;background:#16232c;color:#8ea1ae;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.blk{border-radius:8px;background:#16232c;color:#c9d6df;font-size:12px;font-weight:600;line-height:1.35;display:flex;align-items:center;justify-content:center;text-align:center;flex:1 1 0}
 .ts{font-size:11px;font-weight:700}
 .td{font-size:11px;line-height:14px}
 .chip{height:44px;border-radius:8px;font-size:13px;padding:0 10px}
@@ -28,7 +44,7 @@ button{cursor:pointer}
 
 <div style="height: 56px; flex: none; background: #ffffff; border: 1px solid #c4ced6; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; gap: 16px">
 <div style="display: flex; align-items: baseline; gap: 14px">
-<h1 style="margin: 0; font-size: 20px; font-weight: 700">Room assistant</h1>
+<h1 style="margin: 0; font-size: 20px; font-weight: 700">Room recommender</h1>
 <span style="font-size: 13px; color: #56636e">Wing 2 · front desk PC · {{clock}}</span>
 </div>
 <div style="display: flex; gap: 6px; font-size: 12px; font-weight: 600; align-items: center">
@@ -40,7 +56,7 @@ button{cursor:pointer}
 </div>
 </div>
 
-<div style="flex: none; background: #17222b; border-radius: 10px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<div class="demo-only" style="flex: none; background: #17222b; border-radius: 10px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
 <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: #9fb0bd; padding: 0 6px">SCENARIO</span>
 <sc-for list="{{ scenarios }}" as="sc" hint-placeholder-count="6">
 <button onClick="{{ sc.pick }}" aria-pressed="{{ sc.pressed }}" style="height: 40px; border-radius: 8px; padding: 0 12px; font-size: 13px; font-weight: 600; border: {{sc.border}}; background: {{sc.bg}}; color: {{sc.fg}}">{{sc.label}}</button>
@@ -122,7 +138,7 @@ button{cursor:pointer}
 </div>
 </div>
 <div style="display: flex; flex-direction: column; gap: 6px">
-<span class="lbl">PATIENT LEFT? (in the Pilot a tap; later from checkout or a sensor)</span>
+<span class="lbl">PATIENT LEFT? ONE TAP MARKS THE ROOM FOR CLEANING</span>
 <div style="display: flex; gap: 6px; flex-wrap: wrap">
 <sc-for list="{{ occRooms }}" as="r" hint-placeholder-count="6">
 <button onClick="{{ r.act }}" class="chip" style="border: 1px solid #c3d0ea; background: #f2f5fc; color: #2c4f9a; padding: 0 9px">Room {{r.n}} done</button>
@@ -132,13 +148,29 @@ button{cursor:pointer}
 </div>
 </div>
 
-<div style="width: 540px; flex: none; display: flex; flex-direction: column; gap: 12px">
+<div style="width: 610px; flex: none; display: flex; flex-direction: column; gap: 12px">
 <div style="background: #0d171e; border-radius: 10px; padding: 14px 16px; color: #e8eef2; display: flex; flex-direction: column; gap: 10px">
 <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 17px; font-weight: 700">Wall display · Wing 2</span><span style="font-size: 12px; color: #9fb0bd">read-only · last names only · updates with every tap</span></div>
-<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">
-<sc-for list="{{ tiles }}" as="t" hint-placeholder-count="20">
-<div class="tile" style="background: {{t.bg}}; color: {{t.fg}}"><span class="tn">{{t.n}}</span><span class="ts">{{t.status}}</span><span class="td">{{t.line}}</span><span class="td" style="margin-top: auto; opacity: 0.85">{{t.eq}}</span></div>
+<div style="display: flex; gap: 7px">
+<div style="width: 112px; flex: none; display: flex; flex-direction: column; gap: 6px">
+<div class="blk">Front desk<br>Teams A, B</div>
+<sc-for list="{{ midRooms }}" as="t" hint-placeholder-count="2">
+<div class="tile" style="flex: none; background: {{t.bg}}; color: {{t.fg}}"><span class="tr"><span class="tn">{{t.n}}</span><span class="ts">{{t.status}}</span><span class="te">{{t.eq}}</span></span><span class="td">{{t.line}}</span></div>
 </sc-for>
+<div class="blk">Front desk<br>Teams C, D, E</div>
+</div>
+<div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ halls }}" as="h" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div style="display: flex; gap: 6px"><sc-for list="{{ h.top }}" as="t" hint-placeholder-count="3"><div class="tile" style="background: {{t.bg}}; color: {{t.fg}}"><span class="tr"><span class="tn">{{t.n}}</span><span class="ts">{{t.status}}</span><span class="te">{{t.eq}}</span></span><span class="td">{{t.line}}</span></div></sc-for></div>
+<div class="hall">{{h.name}}</div>
+<div style="display: flex; gap: 6px"><sc-for list="{{ h.bottom }}" as="t" hint-placeholder-count="3"><div class="tile" style="background: {{t.bg}}; color: {{t.fg}}"><span class="tr"><span class="tn">{{t.n}}</span><span class="ts">{{t.status}}</span><span class="te">{{t.eq}}</span></span><span class="td">{{t.line}}</span></div></sc-for></div>
+</div>
+</sc-for>
+</div>
+<div style="width: 58px; flex: none; display: flex; flex-direction: column; gap: 6px">
+<div class="blk">Team A</div><div class="blk">Team B</div><div class="blk">Team C</div><div class="blk">Team D</div><div class="blk">Team E</div>
+</div>
 </div>
 <div style="display: flex; gap: 12px; font-size: 12px; font-weight: 600; color: #c9d6df; flex-wrap: wrap">
 <span style="display: flex; gap: 6px; align-items: center"><span style="width: 12px; height: 12px; border-radius: 3px; background: #2fbf7f"></span>Ready</span>
@@ -149,11 +181,11 @@ button{cursor:pointer}
 </div>
 <div style="border-top: 1px solid #24343f; padding-top: 8px; font-size: 13px; line-height: 1.5; color: #c9d6df"><b style="color: #ffffff">Next up:</b> {{nextUp}}</div>
 </div>
-<div style="flex: 1 1 auto; min-height: 0; background: #ffffff; border: 2px solid #0f6b78; border-radius: 10px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5; color: #33414c; overflow-y: auto">
+<div class="demo-only" style="flex: 1 1 auto; min-height: 0; background: #ffffff; border: 2px solid #0f6b78; border-radius: 10px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5; color: #33414c; overflow-y: auto">
 <span class="lbl" style="color: #0f5f6b">{{scTitle}}</span>
 <sc-if value="{{ hasEvent }}" hint-placeholder-val="{{ false }}"><span style="background: #eef1f4; border-radius: 6px; padding: 6px 10px; color: #17222b">{{scEvent}}</span></sc-if>
 <span><b style="color: #17222b">What to look for:</b> {{scLook}}</span>
-<span style="font-size: 11px; color: #56636e">All placeholder data.</span>
+<span style="font-size: 11px; color: #56636e">All placeholder data. The floor layout is a sketch to be confirmed.</span>
 </div>
 </div>
 
@@ -226,7 +258,7 @@ function reason(p, best, rooms) {
   const parts = [];
   if (p.need) parts.push('Room ' + best + ' has the ' + needTxt(p.need) + ' this visit needs.');
   else if (PRI[p.team].indexOf(best) >= 0) parts.push('Room ' + best + ' is the first free room on Team ' + p.team + '’s room list.');
-  else parts.push('No room on Team ' + p.team + '’s list is free, so this is the next closest.');
+  else parts.push('No room on Team ' + p.team + '’s list is free, so this is the next free room.');
   const ord = order(p.team);
   const held = ord.filter(n => rooms[n].s === 'held' && fits(p, n))[0];
   if (held && ord.indexOf(held) < ord.indexOf(best)) parts.push('Room ' + held + ' is held for the ' + rooms[held].line + '.');
@@ -251,8 +283,8 @@ function nextFree(p, rooms, after, claimed) {
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    const d = load(0);
-    this.state = Object.assign({sc: 0, open: null, msg: '', snap: null, fName: '', fTeam: 'A', fNeed: '', seq: 20}, d);
+    const d = load(window.demoScenario());
+    this.state = Object.assign({sc: window.demoScenario(), open: null, msg: '', snap: null, fName: '', fTeam: 'A', fNeed: '', seq: 20}, d);
   }
   snapshot() { return {rooms: this.state.rooms, waiting: this.state.waiting}; }
   place(p, n) {
@@ -305,8 +337,11 @@ class Component extends DCLogic {
     const tiles = [];
     for (let n = 1; n <= 20; n++) {
       const r = rooms[n], c = COL[r.s];
-      tiles.push({n, bg: c[0], fg: c[1], status: c[2], line: r.line, eq: EQ[n] || ''});
+      tiles.push({n, bg: c[0], fg: c[1], status: c[2], line: r.line, eq: r.s === 'oos' ? '' : (EQ[n] || '').replace('Proc chair', 'Chair')});
     }
+    // Layout: rooms 1 to 18 along three hallways, 19 and 20 between the two front desks (sketch, to be confirmed).
+    const halls = [0, 1, 2].map(h => ({name: 'Hallway ' + (h + 1), top: tiles.slice(h * 6, h * 6 + 3), bottom: tiles.slice(h * 6 + 3, h * 6 + 6)}));
+    const midRooms = tiles.slice(18);
     const nextUp = st.waiting.length ? st.waiting.slice().sort((a, b) => b.wait - a.wait).map(p => lastName(p.name) + (bestOf[p.id] ? ' to Room ' + bestOf[p.id] : ' (waiting for a room)')) : 'nobody waiting';
     const nextUpText = typeof nextUp === 'string' ? nextUp : (nextUp.length > 4 ? nextUp.slice(0, 4).join(' · ') + ' · +' + (nextUp.length - 4) + ' more' : nextUp.join(' · '));
     const cleanRooms = [], occRooms = [];
@@ -317,11 +352,11 @@ class Component extends DCLogic {
     const scenarios = SCEN.map((x, i) => ({
       label: x.label, pressed: i === st.sc ? 'true' : 'false',
       bg: i === st.sc ? '#ffffff' : 'transparent', fg: i === st.sc ? '#17222b' : '#e8eef2', border: i === st.sc ? '0' : '1px solid #4a5b67',
-      pick: () => this.setState(Object.assign({sc: i, open: null, msg: '', snap: null}, load(i)))
+      pick: () => this.setState(Object.assign({sc: window.demoScenario(i), open: null, msg: '', snap: null}, load(i)))
     }));
     return {
       shadow, counts, hasOos: counts.oos > 0, clock: sc.clock, waiting, waitingCount: st.waiting.length, empty: st.waiting.length === 0,
-      tiles, nextUp: nextUpText, cleanRooms, occRooms, noClean: cleanRooms.length === 0,
+      halls, midRooms, nextUp: nextUpText, cleanRooms, occRooms, noClean: cleanRooms.length === 0,
       scenarios, scTitle: sc.label.toUpperCase(), scEvent: sc.event, hasEvent: !!sc.event, scLook: sc.look,
       msg: st.msg,
       undo: () => st.snap && this.setState({rooms: st.snap.rooms, waiting: st.snap.waiting, snap: null, msg: ''}),

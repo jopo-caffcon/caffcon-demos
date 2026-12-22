@@ -54,7 +54,11 @@
             {
                 <circle cx="@F(x + w - 16)" cy="@F(y + RoomH - 17)" r="10.5" fill="@AppState.TeamColor(p.Team)" class="chip" />
                 <g><text x="@F(x + w - 16)" y="@F(y + RoomH - 12.5)" text-anchor="middle" class="chip-t">@cfg.Teams[p.Team].Name</text></g>
-                <g><text x="@F(x + 46)" y="@F(y + 40)" class="rd">@(Minute - Result.Outcomes[pid].RoomedAt) min@(borrowed ? " · borrowed" : "")</text></g>
+                <g><text x="@F(x + 46)" y="@F(y + 40)" class="rd">@(Minute - Result.Outcomes[pid].RoomedAt) min@(borrowed && w >= 140 ? " · borrowed" : "")</text></g>
+                if (borrowed && w < 140)
+                {
+                    <g><text x="@F(x + 46)" y="@F(y + 54)" class="rd">borrowed</text></g>
+                }
             }
             else if (s == RoomStatus.Free || s == RoomStatus.OutOfService)
             {

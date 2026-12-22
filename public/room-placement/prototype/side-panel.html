@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Room recommender prototype: side panel</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/brand/mark-small-light.svg">
+<script>function fit(){document.documentElement.style.zoom=Math.min(1,innerWidth/1440)}addEventListener("resize",fit);addEventListener("DOMContentLoaded",fit);
+window.demoScenario=function(i){if(i===undefined){var m=/^#s([1-6])$/.exec(location.hash);return m?m[1]-1:0}history.replaceState(null,"","#s"+(i+1));return i};
+addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[data-v]");if(a)a.href=a.href.split("#")[0]+location.hash},true);</script>
+<script src="./support.js"></script>
+</head>
+<body>
+<style>
+.vb{box-sizing:border-box;width:1440px;height:60px;background:#ffffff;border-bottom:1px solid #c4ced6;display:flex;align-items:center;gap:8px;padding:0 24px;font:600 14px Inter,system-ui,sans-serif;color:#17222b}
+.vb img{height:44px;display:block;margin-right:20px}
+.vb a{display:inline-flex;align-items:center;height:44px;padding:0 16px;border-radius:8px;color:#0f5f6b;text-decoration:none}
+.vb a:hover{background:#eaf5f6}
+.vb a[aria-current]{background:#0f6b78;color:#ffffff}
+.vb .bk{margin-left:auto}
+</style>
+<nav class="vb" aria-label="Prototype version"><img src="/brand/logo-name-light.svg" alt="Caffeinated Consulting"><span style="margin-right:6px">Compare versions:</span><a data-v href="./">Full screen</a><a data-v href="./side-panel" aria-current=page>Side panel</a><a data-v href="./corner-widget">Corner widget</a><a class="bk" href="/room-placement/">Back to the demo page</a></nav>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="./inter.css">
+<style>
+body{margin:0}
+a{color:#0f5f6b}a:hover{color:#0a434c}
+button,input,select{font-family:inherit}
+button{cursor:pointer}
+.ph{background:#e3e7eb;border-radius:4px}
+.lbl{font-size:11px;font-weight:700;color:#56636e;letter-spacing:0.05em}
+.rb{height:44px;min-width:84px;border:0;border-radius:8px;background:#0f6b78;color:#ffffff;font-size:15px;font-weight:700;padding:0 10px;flex:none}
+.ib{height:44px;width:36px;border:1px solid #c9d3da;border-radius:8px;background:#ffffff;color:#33414c;font-size:13px;flex:none}
+.cc{height:44px;border:1px solid #e5c98f;border-radius:8px;background:#fdf6e8;color:#6b4100;font-size:13px;padding:0 10px}
+.oc{height:44px;border:1px solid #c3d0ea;border-radius:8px;background:#f2f5fc;color:#2c4f9a;font-size:12px;padding:0 8px}
+.fi{height:44px;border:1px solid #b9c8cf;border-radius:8px;padding:0 8px;font-size:13px;background:#ffffff;box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; background: #c9d1d8; font-family: Inter, system-ui, sans-serif; color: #17222b; display: flex; flex-direction: column">
+<div class="demo-only" style="height: 56px; flex: none; background: #17222b; display: flex; align-items: center; gap: 12px; padding: 0 20px; color: #e8eef2">
+<span style="font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: #9fb0bd">DEMO CONTROLS · NOT PART OF THE APP</span>
+<label style="display: flex; align-items: center; gap: 8px; font-size: 13px">Scenario<select value="{{ scIndex }}" onChange="{{ pickScenario }}" style="height: 40px; border: 0; border-radius: 8px; padding: 0 10px; font-size: 13px; background: #ffffff; color: #17222b"><option value="0">1 · Typical morning</option><option value="1">2 · Walk-in surge</option><option value="2">3 · Provider running late</option><option value="3">4 · Room out of service</option><option value="4">5 · High no-show day</option><option value="5">6 · Procedure rooms full</option></select></label>
+<button onClick="{{ reset }}" style="height: 40px; border: 1px solid #4a5b67; border-radius: 8px; background: transparent; padding: 0 12px; font-size: 13px; color: #e8eef2">Restart</button>
+<span style="margin-left: auto; font-size: 13px; color: #c9d6df; max-width: 640px; line-height: 1.35">{{scEvent}}</span>
+</div>
+<div style="flex: 1 1 auto; min-height: 0; display: flex">
+<div style="flex: 1 1 auto; min-width: 0; background: #ffffff; display: flex; flex-direction: column">
+<div style="height: 40px; flex: none; background: #eef1f4; border-bottom: 1px solid #d3dbe1; display: flex; align-items: center; padding: 0 16px; font-size: 13px; font-weight: 600; color: #4a5763">EHR window (generic placeholder, unchanged)</div>
+<div style="flex: 1 1 auto; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<div class="ph" style="height: 32px; width: 55%"></div>
+<div style="display: flex; gap: 10px"><div class="ph" style="height: 28px; width: 110px"></div><div class="ph" style="height: 28px; width: 110px"></div><div class="ph" style="height: 28px; width: 110px"></div></div>
+<div class="ph" style="height: 26px"></div><div class="ph" style="height: 26px; width: 92%"></div><div class="ph" style="height: 26px"></div><div class="ph" style="height: 26px; width: 88%"></div><div class="ph" style="height: 26px"></div><div class="ph" style="height: 26px; width: 95%"></div><div class="ph" style="height: 26px"></div><div class="ph" style="height: 26px; width: 90%"></div>
+<div style="margin-top: auto; border: 1px dashed #b8c4cd; border-radius: 8px; padding: 14px; font-size: 13px; line-height: 1.5; color: #56636e; text-align: center">The EHR keeps about 75% of a 1920 px screen. The panel is a normal browser window snapped to the right edge, so it needs no Epic change.</div>
+</div>
+</div>
+<div style="width: 340px; flex: none; background: #ffffff; border-left: 1px solid #c4ced6; box-shadow: -2px 0 10px rgba(23,34,43,0.08); display: flex; flex-direction: column; min-height: 0">
+<div style="padding: 12px 14px 10px; border-bottom: 1px solid #e1e7ec; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h1 style="margin: 0; font-size: 16px; font-weight: 700">Rooms · Wing 2</h1><span style="font-size: 12px; color: #56636e">{{clock}}</span></div>
+<div style="display: flex; gap: 5px; font-size: 11px; font-weight: 600; flex-wrap: wrap">
+<span style="padding: 3px 7px; border-radius: 999px; background: #e3f3ea; color: #1d6b45">{{counts.ready}} ready</span>
+<span style="padding: 3px 7px; border-radius: 999px; background: #e4ebf8; color: #2c4f9a">{{counts.occ}} in use</span>
+<span style="padding: 3px 7px; border-radius: 999px; background: #fbefd9; color: #8a5300">{{counts.clean}} cleaning</span>
+<span style="padding: 3px 7px; border-radius: 999px; background: #efeaf9; color: #5a3fa6">{{counts.held}} held</span>
+</div>
+</div>
+<div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{ msg }}" hint-placeholder-val="{{ false }}">
+<div style="background: #e3f3ea; border: 1px solid #b5dcc6; border-radius: 8px; padding: 4px 4px 4px 10px; display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; line-height: 1.35; color: #14452f"><span>{{msg}}</span><button onClick="{{ undo }}" style="height: 36px; border: 0; background: transparent; color: #0f5f6b; font-size: 12px; font-weight: 600; text-decoration: underline; flex: none">Undo</button></div>
+</sc-if>
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl">WAITING · {{waitingCount}}</span><button onClick="{{ toggleForm }}" style="height: 36px; border: 1px solid #b9c8cf; border-radius: 8px; background: #ffffff; padding: 0 10px; font-size: 12px; color: #17222b">{{formText}}</button></div>
+<sc-if value="{{ formOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px; border: 1px solid #dbe2e7; border-radius: 8px; padding: 8px">
+<label style="display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #33414c">Walk-in name<input class="fi" value="{{ fName }}" onChange="{{ setName }}" placeholder="e.g. P. Walker"></label>
+<div style="display: flex; gap: 6px">
+<label style="display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #33414c; flex: 1 1 0">Team<select class="fi" value="{{ fTeam }}" onChange="{{ setTeam }}"><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option></select></label>
+<label style="display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #33414c; flex: 2 1 0">Needs<select class="fi" value="{{ fNeed }}" onChange="{{ setNeed }}"><option value="">Standard</option><option value="Scope">Scope</option><option value="Large">Large room</option><option value="Proc chair">Procedure chair</option></select></label>
+</div>
+<button onClick="{{ addWalkin }}" style="height: 44px; border: 0; border-radius: 8px; background: #17222b; color: #ffffff; font-size: 13px; font-weight: 600">Add to waiting list</button>
+</div>
+</sc-if>
+<sc-for list="{{ rows }}" as="p" hint-placeholder-count="3">
+<div style="border: 1px solid #dbe2e7; border-radius: 8px; padding: 6px 6px 6px 10px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 1.35"><b>{{p.name}}</b><br><span style="color: {{p.waitColor}}">Team {{p.team}} · {{p.wait}}{{p.needTag}}</span></span>
+<sc-if value="{{ p.hasBest }}" hint-placeholder-val="{{ true }}"><button class="rb" onClick="{{ p.place }}" aria-label="{{p.placeLabel}}" style="background: {{p.btnBg}}; color: {{p.btnFg}}; border: {{p.btnBorder}}">{{p.bestText}}</button></sc-if>
+<sc-if value="{{ p.noRoom }}" hint-placeholder-val="{{ false }}"><span style="width: 112px; flex: none; font-size: 11px; line-height: 1.3; color: #6b4100; text-align: right">{{p.nextText}}</span></sc-if>
+<button class="ib" onClick="{{ p.toggle }}" aria-label="Why this room">{{p.toggleText}}</button>
+</div>
+<sc-if value="{{ p.hasNote }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; line-height: 1.4; color: #4d3611; background: #fdf6e8; border-radius: 6px; padding: 6px 8px">{{p.note}}</span></sc-if>
+<sc-if value="{{ p.expanded }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; line-height: 1.45; color: #33414c; background: #f6fbfb; border-radius: 6px; padding: 6px 8px">{{p.reason}}</span></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #56636e; padding: 8px 0">Nobody waiting.</span></sc-if>
+</div>
+<div style="border-top: 1px solid #e1e7ec; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span class="lbl">CLEANED? TAP TO MARK READY</span>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{ cleanRooms }}" as="r" hint-placeholder-count="3"><button class="cc" onClick="{{ r.act }}">{{r.n}} ready</button></sc-for>
+<sc-if value="{{ noClean }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #56636e; line-height: 44px">None waiting</span></sc-if>
+</div>
+</div>
+<button onClick="{{ toggleInUse }}" style="height: 36px; border: 0; background: transparent; color: #0f5f6b; font-size: 12px; font-weight: 600; text-align: left; padding: 0">{{inUseText}}</button>
+<sc-if value="{{ inUse }}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 4px; flex-wrap: wrap"><sc-for list="{{ occRooms }}" as="r" hint-placeholder-count="6"><button class="oc" onClick="{{ r.act }}">{{r.n}} done</button></sc-for></div></sc-if>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+
+const EQ = {1:'Proc chair',2:'Proc chair',6:'Scope',7:'Scope',10:'Large',11:'Large',18:'Large'};
+const PRI = {A:[1,2,3,4,9,12,13,20],B:[5,6,7,8,9,4,3],C:[10,11,13,14,3,12],D:[15,16,17,12,14,18],E:[19,20,18,9,17]};
+const PROV = {A:'Dr. Morgan',B:'Dr. Lee',C:'Dr. Shah',D:'Dr. Ruiz',E:'Dr. Ford'};
+const COL = {ready:['#14452f','#c4f2da','Ready'],occ:['#1f3257','#d3def7','Occupied'],clean:['#4d3611','#ffdca3','Cleaning'],held:['#352a5e','#e2d8ff','Held'],oos:['#2b3138','#c3cbd2','Out of service']};
+function oc(t, who) { return {s:'occ', line:'Team ' + t + ' · ' + who}; }
+function baseRooms() {
+  return {
+    1:oc('A','Dr. Morgan'),2:{s:'clean',line:'Empty 4 min',eta:'about 4 min'},3:{s:'clean',line:'Empty 2 min',eta:'about 6 min'},4:oc('A','Dr. Kim'),
+    5:oc('B','Dr. Lee'),6:{s:'held',line:'10:30 scope visit'},7:{s:'ready',line:'Free 3 min'},8:oc('B','Dr. Lee'),
+    9:{s:'ready',line:'Free 6 min'},10:oc('C','Dr. Shah'),11:oc('C','Dr. Shah'),12:{s:'ready',line:'Free 11 min'},
+    13:oc('C','Dr. Owens'),14:{s:'clean',line:'Empty 7 min',eta:'about 3 min'},15:oc('D','Dr. Ruiz'),16:{s:'held',line:'10:25 long consult'},
+    17:oc('D','Dr. Ruiz'),18:{s:'clean',line:'Empty 1 min',eta:'about 9 min'},19:oc('E','Dr. Ford'),20:{s:'ready',line:'Free 2 min'}
+  };
+}
+function W(id, name, team, visit, arrival, wait, need) { return {id, name, team, visit, arrival, wait, need: need || ''}; }
+const SCEN = [
+  {id:'typical', label:'1 · Typical morning', clock:'10:14 am', event:'',
+   look:'Each patient gets a different room. J. Rivera’s scope exam goes to Room 7 because Room 6 is held for the 10:30 scope visit. Routine visits are kept out of the scope rooms.',
+   rooms:{},
+   waiting:[W('w1','J. Rivera','B','10:15 scope exam','arrived 10:06',8,'Scope'),W('w2','A. Chen','A','10:20 follow-up','arrived 10:11',3),W('w3','M. Okafor','D','Long consult','walk-in',1)]},
+  {id:'surge', label:'2 · Walk-in surge', clock:'10:14 am', event:'Walk-ins are arriving about six times faster than usual between 9 and 11 am.',
+   look:'Seven people wait for three ready rooms. The longest waits get rooms first, and no room is offered twice. Everyone else sees which room frees up next. Mark Room 14 ready and the next person in line gets a room.',
+   rooms:{12:oc('D','Dr. Ruiz')},
+   waiting:[W('w1','J. Rivera','B','10:15 scope exam','arrived 10:06',8,'Scope'),W('w2','A. Chen','A','10:20 follow-up','arrived 10:08',6),W('w3','M. Okafor','D','Walk-in','arrived 10:09',5),W('w4','P. Walker','C','Walk-in','arrived 10:10',4),W('w5','T. Ellis','E','Walk-in','arrived 10:11',3),W('w6','F. Grant','A','Walk-in, wheelchair','arrived 10:12',2,'Large'),W('w7','Y. Ito','B','Walk-in','arrived 10:13',1)]},
+  {id:'late', label:'3 · Provider running late', clock:'10:14 am', event:'Dr. Morgan (Team A) is running about 45 minutes late.',
+   look:'A. Chen’s row suggests waiting, so a room isn’t tied up while nobody can see the patient. Staff can still place the patient in one tap. The other teams are not affected.',
+   rooms:{}, late:{A:'Dr. Morgan is running about 45 min late. Suggest waiting to room A. Chen until about 10:55 so Room 9 stays free for others. Tap the room button to place anyway.'},
+   waiting:[W('w2','A. Chen','A','10:20 follow-up','arrived 10:06',8),W('w1','J. Rivera','B','10:15 scope exam','arrived 10:08',6,'Scope'),W('w3','M. Okafor','D','Long consult','walk-in',1)]},
+  {id:'oos', label:'4 · Room out of service', clock:'10:14 am', event:'Room 6 (scope) is out of service all day. Its scope is out for repair.',
+   look:'With only one scope room left, the app gives Room 7 to the patient who has waited longest. It tells R. Iyer to wait for Room 7 rather than sending them to a room without a scope. Room 6 shows grey on the wall.',
+   rooms:{6:{s:'oos',line:'Scope in repair'},7:{s:'ready',line:'Free 3 min'}},
+   eta:{},
+   waiting:[W('w1','J. Rivera','B','10:15 scope exam','arrived 10:06',8,'Scope'),W('w4','R. Iyer','B','10:30 scope exam','arrived early 10:10',4,'Scope'),W('w2','A. Chen','A','10:20 follow-up','arrived 10:11',3)],
+   after:{7:'Room 7 after J. Rivera, about 10:50'}},
+  {id:'noshow', label:'5 · High no-show day', clock:'10:40 am', event:'Three patients did not show up before 10:30. The holds on Rooms 6 and 16 were released automatically.',
+   look:'Many rooms are green, so routine visits still go to their team’s usual rooms first. The free scope room is not used up. On the utilization report this day shows lower use. That reflects the schedule, not a lack of rooms.',
+   rooms:{4:{s:'ready',line:'Free 14 min'},5:{s:'ready',line:'Free 9 min'},6:{s:'ready',line:'Hold released'},16:{s:'ready',line:'Hold released'},17:{s:'ready',line:'Free 20 min'},19:{s:'ready',line:'Free 12 min'}},
+   waiting:[W('w2','A. Chen','A','10:40 follow-up','arrived 10:33',4),W('w5','S. Novak','E','10:45 follow-up','arrived 10:38',2)]},
+  {id:'proc', label:'6 · Procedure rooms full', clock:'10:14 am', event:'More procedure visits than usual for Teams A and E today. Rooms 1 and 2 (procedure chairs) are both in use.',
+   look:'Procedure patients see which chair frees up first instead of a wrong room. A. Chen’s routine visit goes to Room 3, not a procedure room. Tap "Room 1 done", then "Room 1 · ready", and E. Walsh gets it.',
+   rooms:{1:{s:'occ',line:'Team A · procedure since 9:55',eta:'about 10:35'},2:{s:'occ',line:'Team E · procedure since 10:02',eta:'about 10:42'},3:{s:'ready',line:'Free 1 min'}},
+   waiting:[W('w8','E. Walsh','A','10:10 procedure','arrived 10:02',12,'Proc chair'),W('w9','K. Moreau','E','10:15 procedure','arrived 10:07',7,'Proc chair'),W('w2','A. Chen','A','10:20 follow-up','arrived 10:11',3)]}
+];
+function load(i) {
+  const sc = SCEN[i], rooms = baseRooms();
+  for (const k in sc.rooms) rooms[k] = Object.assign({}, sc.rooms[k]);
+  return {rooms, waiting: sc.waiting.map(w => Object.assign({}, w))};
+}
+function order(team) {
+  const l = PRI[team].slice();
+  for (let n = 1; n <= 20; n++) if (l.indexOf(n) < 0) l.push(n);
+  return l;
+}
+function needTxt(need) { return need === 'Proc chair' ? 'procedure chair' : need.toLowerCase(); }
+function fits(p, n) { return !p.need || EQ[n] === p.need; }
+function rank(p, rooms, taken) {
+  const ok = order(p.team).filter(n => rooms[n].s === 'ready' && fits(p, n) && !(taken && taken[n]));
+  if (p.need) return ok;
+  return ok.filter(n => !EQ[n]).concat(ok.filter(n => EQ[n]));
+}
+function reason(p, best, rooms) {
+  const parts = [];
+  if (p.need) parts.push('Room ' + best + ' has the ' + needTxt(p.need) + ' this visit needs.');
+  else if (PRI[p.team].indexOf(best) >= 0) parts.push('Room ' + best + ' is the first free room on Team ' + p.team + '’s room list.');
+  else parts.push('No room on Team ' + p.team + '’s list is free, so this is the next free room.');
+  const ord = order(p.team);
+  const held = ord.filter(n => rooms[n].s === 'held' && fits(p, n))[0];
+  if (held && ord.indexOf(held) < ord.indexOf(best)) parts.push('Room ' + held + ' is held for the ' + rooms[held].line + '.');
+  const oos = ord.filter(n => rooms[n].s === 'oos' && fits(p, n))[0];
+  if (oos) parts.push('Room ' + oos + ' is out of service.');
+  if (!p.need) {
+    const kept = ord.filter(n => rooms[n].s === 'ready' && EQ[n])[0];
+    if (kept && ord.indexOf(kept) < ord.indexOf(best)) parts.push('Room ' + kept + ' is kept free for ' + needTxt(EQ[kept]) + ' visits.');
+  }
+  return parts.join(' ');
+}
+function nextFree(p, rooms, after, claimed) {
+  const ord = order(p.team);
+  const seq = p.need ? ord : ord.filter(n => !EQ[n]).concat(ord.filter(n => EQ[n]));
+  for (const n of seq) {
+    if (!fits(p, n) || claimed[n]) continue;
+    if (after && after[n] && rooms[n].s === 'ready') { claimed[n] = true; return after[n]; }
+    if (rooms[n].eta && (rooms[n].s === 'clean' || rooms[n].s === 'occ')) { claimed[n] = true; return 'Room ' + n + (rooms[n].s === 'clean' ? ' after cleaning, ' : ' frees ') + rooms[n].eta; }
+  }
+  return p.need ? 'No ' + needTxt(p.need) + ' room free yet' : 'No room free yet';
+}
+function model(st) {
+  const rooms = st.rooms, sc = SCEN[st.sc];
+  const counts = {ready:0, occ:0, clean:0, held:0, oos:0};
+  for (let n = 1; n <= 20; n++) counts[rooms[n].s]++;
+  const sorted = st.waiting.slice().sort((a, b) => b.wait - a.wait);
+  const taken = {}, bestOf = {};
+  sorted.forEach(p => { const b = rank(p, rooms, taken)[0]; if (b) { taken[b] = true; bestOf[p.id] = b; } });
+  const claimed = {}, nextOf = {};
+  sorted.forEach(p => { if (!bestOf[p.id]) nextOf[p.id] = nextFree(p, rooms, sc.after, claimed); });
+  return {rooms, sc, counts, sorted, bestOf, nextOf, taken};
+}
+function why(p, m) {
+  const best = m.bestOf[p.id];
+  if (best) return reason(p, best, m.rooms);
+  return (p.need ? 'Every room with a ' + needTxt(p.need) + ' is in use, held, out of service or being cleaned. ' : 'Every suitable room is taken or going to someone who has waited longer. ') + 'A room is offered as soon as one is marked ready.';
+}
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = Object.assign({sc: window.demoScenario(), open: null, msg: '', snap: null, fName: '', fTeam: 'A', fNeed: '', seq: 40, formOpen: false, inUse: false, mini: false}, load(window.demoScenario()));
+  }
+  snapshot() { return {rooms: this.state.rooms, waiting: this.state.waiting}; }
+  place(p, n) {
+    const rooms = Object.assign({}, this.state.rooms);
+    rooms[n] = {s:'occ', line: p.name + ' · ' + PROV[p.team]};
+    this.setState({snap: this.snapshot(), rooms, waiting: this.state.waiting.filter(w => w.id !== p.id), open: null, msg: p.name + ' in Room ' + n + '.'});
+  }
+  setRoom(n, s, msg) {
+    const rooms = Object.assign({}, this.state.rooms);
+    rooms[n] = {s, line: '', eta: s === 'clean' ? 'about 5 min' : undefined};
+    this.setState({snap: this.snapshot(), rooms, msg});
+  }
+  common(limit) {
+    const st = this.state, m = model(st), sc = m.sc;
+    const list = limit ? m.sorted.slice(0, limit) : m.sorted;
+    const rows = list.map(p => {
+      const best = m.bestOf[p.id], late = sc.late && sc.late[p.team];
+      return {
+        name: p.name, team: p.team, wait: p.wait <= 1 ? 'just in' : p.wait + ' min',
+        needTag: p.need ? ' · ' + needTxt(p.need) : '',
+        waitColor: p.wait >= 8 ? '#8a5300' : '#56636e',
+        hasBest: !!best, noRoom: !best, bestText: best ? 'Room ' + best : '',
+        btnBg: late ? '#ffffff' : '#0f6b78', btnFg: late ? '#0f5f6b' : '#ffffff', btnBorder: late ? '2px solid #0f6b78' : '0',
+        placeLabel: best ? 'Place ' + p.name + ' in Room ' + best : '',
+        place: () => best && this.place(p, best),
+        nextText: best ? '' : 'Next: ' + m.nextOf[p.id],
+        hasNote: !!late, note: late ? PROV[p.team] + ' is running late. Suggest waiting; tap the room to place anyway.' : '',
+        expanded: st.open === p.id, toggleText: st.open === p.id ? '\u00d7' : '?',
+        toggle: () => this.setState({open: st.open === p.id ? null : p.id}),
+        reason: why(p, m)
+      };
+    });
+    const cleanRooms = [], occRooms = [];
+    for (let n = 1; n <= 20; n++) {
+      if (m.rooms[n].s === 'clean') cleanRooms.push({n, act: () => this.setRoom(n, 'ready', 'Room ' + n + ' ready.')});
+      if (m.rooms[n].s === 'occ') occRooms.push({n, act: () => this.setRoom(n, 'clean', 'Room ' + n + ' needs cleaning.')});
+    }
+    const top = m.sorted[0], topBest = top && m.bestOf[top.id];
+    return {
+      m, rows, cleanRooms, occRooms, noClean: cleanRooms.length === 0, counts: m.counts,
+      waitingCount: st.waiting.length, empty: st.waiting.length === 0, more: Math.max(0, st.waiting.length - (limit || 999)),
+      hasMore: !!limit && st.waiting.length > limit, clock: sc.clock, scEvent: sc.event || sc.label.replace(/^\d · /, '') + ': an ordinary mix of visits.',
+      scIndex: String(st.sc), msg: st.msg,
+      topName: top ? top.name : '', hasTop: !!top, topHasBest: !!topBest, topBest: topBest ? 'Room ' + topBest : '',
+      topNext: top && !topBest ? m.nextOf[top.id] : '',
+      placeTop: () => top && topBest && this.place(top, topBest),
+      pickScenario: (e) => { const i = parseInt(e.target.value, 10) || 0; this.setState(Object.assign({sc: window.demoScenario(i), open: null, msg: '', snap: null}, load(i))); },
+      reset: () => this.setState(Object.assign({open: null, msg: '', snap: null}, load(st.sc))),
+      undo: () => st.snap && this.setState({rooms: st.snap.rooms, waiting: st.snap.waiting, snap: null, msg: ''}),
+      formOpen: st.formOpen, toggleForm: () => this.setState({formOpen: !st.formOpen}), formText: st.formOpen ? 'Cancel' : '+ Walk-in',
+      inUse: st.inUse, toggleInUse: () => this.setState({inUse: !st.inUse}), inUseText: (st.inUse ? 'Hide' : 'Show') + ' rooms in use (' + occRooms.length + ')',
+      mini: st.mini, open: !st.mini, toggleMini: () => this.setState({mini: !st.mini}),
+      fName: st.fName, fTeam: st.fTeam, fNeed: st.fNeed,
+      setName: (e) => this.setState({fName: e.target.value}),
+      setTeam: (e) => this.setState({fTeam: e.target.value}),
+      setNeed: (e) => this.setState({fNeed: e.target.value}),
+      addWalkin: () => {
+        const name = (st.fName || '').trim() || ('Walk-in ' + st.seq);
+        const w = {id: 'w' + st.seq, name, team: st.fTeam, visit: 'Walk-in', arrival: 'just now', wait: 0, need: st.fNeed};
+        this.setState({waiting: st.waiting.concat([w]), seq: st.seq + 1, fName: '', formOpen: false, msg: name + ' added.', snap: this.snapshot()});
+      }
+    };
+  }
+  renderVals() { const v = this.common(0); delete v.m; return v; }
+}
+</script>
+</body>
+</html>
