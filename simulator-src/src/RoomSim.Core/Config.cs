@@ -196,29 +196,23 @@ public enum Policy { Dedicated, StaticPriority, Scored, Lookahead }
 
 public static class PolicyInfo
 {
-    public static readonly Policy[] All = { Policy.Dedicated, Policy.StaticPriority, Policy.Scored, Policy.Lookahead };
+    /// <summary>The methods compared on screen. Policy.Scored (no holds) stays in the engine for testing only.</summary>
+    public static readonly Policy[] All = { Policy.Dedicated, Policy.StaticPriority, Policy.Lookahead };
     public static string Label(Policy p) => p switch
     {
-        Policy.Dedicated => "Team-owned rooms only",
-        Policy.StaticPriority => "Magnet board today (fixed order)",
-        Policy.Scored => "Recommender v1 (scored)",
-        Policy.Lookahead => "Recommender v2 (scored + holds)",
-        _ => p.ToString(),
-    };
-    public static string Short(Policy p) => p switch
-    {
-        Policy.Dedicated => "Team-owned",
+        Policy.Dedicated => "Team-owned rooms",
         Policy.StaticPriority => "Magnet board",
-        Policy.Scored => "Recommender v1",
-        Policy.Lookahead => "Recommender v2",
+        Policy.Scored => "Room recommender without holds",
+        Policy.Lookahead => "Room recommender",
         _ => p.ToString(),
     };
+    public static string Short(Policy p) => Label(p);
     public static string Describe(Policy p) => p switch
     {
-        Policy.Dedicated => "Each team uses only its own rooms. A team may borrow only when it owns no room with the needed equipment.",
-        Policy.StaticPriority => "First free room on the team's fixed list: own rooms, then nearest to the team desk. Models today's magnet board.",
-        Policy.Scored => "Scores every free room: team preference, distance to the desk, next to the provider's other rooms, minus penalties for using scarce equipment and for one provider holding too many rooms.",
-        Policy.Lookahead => "v1 plus a penalty for taking a special room that an upcoming scheduled visit will need before this visit is likely done.",
+        Policy.Dedicated => "Each team uses only its own rooms, and borrows one only when it owns no room with the needed equipment.",
+        Policy.StaticPriority => "Takes the first free room on the team's fixed list: its own rooms, then the nearest.",
+        Policy.Scored => "Scores every free room by team, distance and equipment, without looking ahead.",
+        Policy.Lookahead => "Scores every free room by team, distance and equipment, and holds special rooms for patients who will need them soon.",
         _ => "",
     };
 }

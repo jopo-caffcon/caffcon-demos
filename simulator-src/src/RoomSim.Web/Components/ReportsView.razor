@@ -1,24 +1,26 @@
 @inject AppState S
 
+<CompareSix />
+
 <section class="band">
-    <h2>Reports over many simulated days</h2>
-    <p class="sub">Every policy runs on the same generated days, so differences come from the policy rather than luck.</p>
+    <h2>Full report for one situation</h2>
+    <p class="sub">Runs all three methods on the same simulated days, using the situation or settings you have loaded.</p>
     <RunBar Running="running" Progress="progress" ProgressText="@($"Day {(int)(progress * days)} of {days}")" OnRun="Run"
             Stale="@(r != null && S.ReportVersion != S.SettingsVersion)" RunLabel="@(r == null ? "Run report" : "Run again")">
         <label class="ctl">Days to simulate <input type="number" min="5" max="500" @bind="days" /></label>
-        <label class="ctl">Random seed <input type="number" min="1" @bind="seed" /></label>
+        <label class="ctl" title="Each number generates a different set of days. The same number always gives the same days.">Day set <input type="number" min="1" @bind="seed" /></label>
     </RunBar>
     @if (error != "") { <div class="warn">@error</div> }
 
     @if (r is null)
     {
-        <div class="empty">Run the report to see utilization, waits and the policy comparison. 40 days takes a few seconds.</div>
+        <div class="empty">Run the report to compare the methods. 40 days takes a few seconds.</div>
     }
     else
     {
         var best = r.ByPolicy.Values.MaxBy(s => s.RoomUtilMean)!;
         var mag = r.ByPolicy.GetValueOrDefault(Policy.StaticPriority);
-        <h3 class="h3">Room utilization by policy</h3>
+        <h3 class="h3">Room utilization by method</h3>
         <p class="sub">Patient minutes in rooms ÷ scheduled clinic minutes (open to close, lunch excluded). @r.Days days, @r.ScenarioName.</p>
         <div class="ubars">
             <div class="uscale"><span style="left:0">0%</span><span style="left:25%">25%</span><span style="left:50%">50%</span><span style="left:75%">75%</span><span style="left:100%">100%</span></div>
@@ -39,15 +41,15 @@
         <p class="finding">
             @if (best.RoomUtilMean - r.ByPolicy.Values.Min(s => s.RoomUtilMean) < 0.03)
             {
-                <span>With these settings, utilization barely moves between policies (@r.ByPolicy.Values.Min(s => s.RoomUtilMean).ToString("0%") to @best.RoomUtilMean.ToString("0%")): room use is capped by how many patients are booked, not by how rooms are assigned. </span>
+                <span>With these settings, utilization barely moves between methods (@r.ByPolicy.Values.Min(s => s.RoomUtilMean).ToString("0%") to @best.RoomUtilMean.ToString("0%")), because it depends on how many patients are booked. </span>
             }
-            @if (mag != null && r.ByPolicy.TryGetValue(Policy.Lookahead, out var v2))
+            @if (mag != null && r.ByPolicy.TryGetValue(Policy.Lookahead, out var rec))
             {
-                <span>The 90th percentile wait for a room goes from @mag.WaitRoomP90.ToString("0") min on the magnet board to @v2.WaitRoomP90.ToString("0") min with recommender v2. If utilization is below target, getting to 60–70% means fewer rooms for the same patients or more booked visits per room. The Rooms needed tab finds how few rooms each method needs to meet your wait and utilization targets, and how many providers the rooms can take.</span>
+                <span>The 90th percentile wait for a room goes from @mag.WaitRoomP90.ToString("0") min on the magnet board to @rec.WaitRoomP90.ToString("0") min with the room recommender.</span>
             }
         </p>
 
-        <h3 class="h3">Policy comparison</h3>
+        <h3 class="h3">Method comparison</h3>
         <div class="scroll">
             <table class="tbl cmp">
                 <thead><tr><th>Measure (average per day)</th>@foreach (var s in r.ByPolicy.Values) { <th class="num"><i class="pdot" style="background:@AppState.PolicyColor(s.Policy)"></i>@PolicyInfo.Short(s.Policy)</th> }</tr></thead>
@@ -68,7 +70,7 @@
                 </tbody>
             </table>
         </div>
-        <p class="muted small">Bold = best in the row. Hover a measure for its definition.</p>
+        <p class="muted small">Bold is the best in the row. 90th percentile: 9 in 10 patients wait this long or less. Hover a measure for its definition.</p>
         <CopyButtons Label="summary CSV" FileName="room-sim-summary.csv" Text="() => Reports.SummaryCsv(r)" />
 
         <h3 class="h3">Rooms with a patient by time of day (average day)</h3>
@@ -79,7 +81,7 @@
 
         <h3 class="h3">Utilization by room and hour</h3>
         <div class="controls">
-            <label class="ctl">Policy
+            <label class="ctl">Method
                 <select @bind="heatPolicy">
                     @foreach (var p in r.ByPolicy.Keys) { <option value="@p">@PolicyInfo.Label(p)</option> }
                 </select>
@@ -108,7 +110,7 @@
         </div>
         <p class="muted small">Percent of each scheduled hour a patient was in the room. Blank = lunch.</p>
 
-        <h3 class="h3">Utilization by room, all policies</h3>
+        <h3 class="h3">Utilization by room, all methods</h3>
         <div class="legend">@foreach (var s in r.ByPolicy.Values) { <span><i style="background:@AppState.PolicyColor(s.Policy)"></i>@PolicyInfo.Short(s.Policy)</span> }</div>
         <div class="roombars">
             @for (int i = 0; i < r.RoomIds.Length; i++)

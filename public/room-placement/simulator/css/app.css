@@ -111,6 +111,8 @@ input[type=checkbox] { min-height: 0; width: 18px; height: 18px; accent-color: v
 .rm.cl rect { fill: #4d3611; stroke: #e8a33a; }
 .rm text { font-family: Inter, system-ui, sans-serif; }
 .rn { font-size: 26px; font-weight: 700; }
+.hall-t { fill: #6f8492; font: 600 11px Inter, system-ui, sans-serif; }
+.desk-s { fill: #8ea1ae; font: 500 12px Inter, system-ui, sans-serif; }
 .rm.ok text { fill: #c4f2da; } .rm.oc text { fill: #d3def7; } .rm.cl text { fill: #ffdca3; }
 .rs { font-size: 12px; font-weight: 700; }
 .rd { font-size: 13px; }
@@ -245,17 +247,8 @@ textarea.json { width: 100%; min-height: 260px; font: 13px/1.45 ui-monospace, Me
 .rm.os text { fill: #8d9aa4; }
 .legend .sw.os { background: #1b2329; border: 2px dashed #56636d; }
 .scen-pick { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: flex-end; margin: 4px 0 12px; }
-.scen-pick select { min-width: 280px; }
-.watch { flex: 1 1 380px; margin: 0; background: var(--bg2); border-radius: 10px; padding: 10px 14px; font-size: 15px; }
-.scen-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; margin: 18px 0 8px; }
-.scen { position: relative; border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 16px 70px; display: flex; flex-direction: column; gap: 8px; }
-.scen.cur { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-.scen-num { position: absolute; left: 16px; top: 16px; width: 40px; height: 40px; border-radius: 10px; background: var(--night); color: #e8eef2; font-weight: 700; font-size: 20px; display: grid; place-items: center; }
-.scen h3 { font-size: 19px; }
-.scen p { margin: 0; }
-.scen-what { color: var(--ink2); }
-.scen-watch { font-size: 15px; }
-.scen-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
+.scen-pick select { min-width: 240px; }
+.watch { margin: 0 0 10px; font-size: 16px; }
 .h4 { font-size: 15px; font-weight: 650; margin: 14px 0 6px; }
 .pairs { margin: 4px 0 18px; }
 .pair { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr) 90px; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
@@ -268,3 +261,26 @@ textarea.json { width: 100%; min-height: 260px; font: 13px/1.45 ui-monospace, Me
 .kpis .kpi-main b { font-size: 26px; color: #fff; }
 .nowrap { white-space: nowrap; }
 .toggle { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; margin: 8px 0 0; cursor: pointer; } .toggle input { width: 18px; height: 18px; }
+
+/* time-lapse: situation buttons, floors side by side */
+main.wide { max-width: 1760px; }
+.sits { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 4px 0 12px; }
+.sit { font: inherit; font-size: 15px; font-weight: 600; text-align: left; display: flex; gap: 10px; align-items: center; padding: 10px 12px; min-height: 48px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); cursor: pointer; }
+.sit b { flex: none; width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: var(--bg2); font-size: 14px; }
+.sit:hover { background: var(--bg2); }
+.sit.on { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); background: var(--bg2); }
+.sit.on b { background: var(--primary); color: var(--primary-ink); }
+.sit:focus-visible { outline: 3px solid #5b86e0; outline-offset: 2px; }
+.floors .floor-card { margin: 0; }
+.floors { display: grid; gap: 14px; margin: 14px 0; }
+@media (min-width: 1180px) { .floors.two { grid-template-columns: 1fr 1fr; } }
+.foot { max-width: 1240px; margin: 0 auto; padding: 16px max(3vw, 16px) 32px; font-size: 14px; color: var(--ink2); border-top: 1px solid var(--line); }
+.finding.full { max-width: none; }
+.floors .floor-top { flex-direction: column; align-items: flex-start; }
+main.wide .chart { max-width: 1240px; }
+main.wide .band { padding-top: 20px; }
+main.wide h2 { font-size: 26px; margin-bottom: 12px; }
+main.wide .controls { margin: 8px 0; }
+main.wide .floor-card { padding: 10px 12px; }
+main.wide .floor-top { margin-bottom: 6px; }
+@media (min-width: 1500px) { .floors .floor-top { flex-direction: row; align-items: center; } }

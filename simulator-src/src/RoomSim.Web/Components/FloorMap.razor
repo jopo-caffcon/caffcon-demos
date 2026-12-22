@@ -1,21 +1,45 @@
-@* One clinic floor at one minute: two rows of rooms along a hallway, like the wall display mockup. *@
+@* One clinic floor at one minute: front desks on the left, three hallways of rooms, team spaces on the right.
+   The layout is a sketch from the description of the clinic; walking distance still uses each room's position number. *@
 @{
     var tl = Result.Timeline!;
     int idx = tl.Index(Minute);
     var st = tl.Status[idx];
     var rp = tl.RoomPatient[idx];
     var order = Enumerable.Range(0, Ctx.RoomCount).OrderBy(r => Ctx.RoomPos[r]).ThenBy(r => r).ToList();
-    int perRow = (order.Count + 1) / 2;
-    double tw = (1000 - 20 - Gap * (perRow - 1)) / (double)perRow;
     var cfg = Ctx.Cfg;
+    int inHalls = order.Count - Math.Max(0, Math.Min(2, order.Count - FirstHalls * 6));
+    int halls = Math.Max(1, (inHalls + 5) / 6);
+    double height = Pad * 2 + halls * HallH + (halls - 1) * HallGap;
+    int nTeams = cfg.Teams.Count, topTeams = Math.Max(1, nTeams / 2);
+    double deskH = (height - Pad * 2 - 2 * RoomH - 3 * Gap) / 2;
 }
-<svg viewBox="0 0 1000 420" class="floor" role="img" aria-label="Floor map at @AppState.Clock(Minute)">
-    <rect x="0" y="0" width="1000" height="420" rx="12" class="floor-bg" />
+<svg viewBox="0 0 @F(Width) @F(height)" class="floor" role="img" aria-label="Floor map at @AppState.Clock(Minute)">
+    <rect x="0" y="0" width="@F(Width)" height="@F(height)" rx="12" class="floor-bg" />
+    @for (int h = 0; h < halls; h++)
+    {
+        double hy = Pad + h * (HallH + HallGap) + RoomH + 4;
+        <g><rect x="@F(HallX)" y="@F(hy)" width="@F(3 * RoomW + 2 * Gap)" height="@F(Corridor)" rx="5" class="hall" />
+        <text x="@F(HallX + (3 * RoomW + 2 * Gap) / 2)" y="@F(hy + Corridor / 2 + 4)" text-anchor="middle" class="hall-t">Hallway @(h + 1)</text></g>
+    }
+    @for (int d = 0; d < 2; d++)
+    {
+        double dy = d == 0 ? Pad : height - Pad - deskH;
+        var names = cfg.Teams.Skip(d == 0 ? 0 : topTeams).Take(d == 0 ? topTeams : nTeams).Select(t => t.Name).ToList();
+        <g><rect x="@F(Pad)" y="@F(dy)" width="@F(SideW)" height="@F(deskH)" rx="8" class="hall" />
+        <text x="@F(Pad + SideW / 2)" y="@F(dy + deskH / 2 - 3)" text-anchor="middle" class="desk">Front desk</text>
+        <text x="@F(Pad + SideW / 2)" y="@F(dy + deskH / 2 + 15)" text-anchor="middle" class="desk-s">Teams @string.Join(", ", names)</text></g>
+    }
+    @for (int i = 0; i < nTeams; i++)
+    {
+        double th = (height - Pad * 2 - Gap * (nTeams - 1)) / nTeams, ty = Pad + i * (th + Gap), tx = Width - Pad - TeamW;
+        <g><rect x="@F(tx)" y="@F(ty)" width="@F(TeamW)" height="@F(th)" rx="8" class="hall" />
+        <circle cx="@F(tx + 16)" cy="@F(ty + th / 2)" r="6" fill="@AppState.TeamColor(i)" />
+        <text x="@F(tx + 28)" y="@F(ty + th / 2 + 4.5)" class="desk">Team @cfg.Teams[i].Name</text></g>
+    }
     @for (int k = 0; k < order.Count; k++)
     {
         int r = order[k];
-        int row = k < perRow ? 0 : 1, col = row == 0 ? k : k - perRow;
-        double x = 10 + col * (tw + Gap), y = row == 0 ? 10 : 260;
+        var (x, y, w) = Place(k, height, order.Count);
         var s = st[r];
         int pid = rp[r];
         var p = pid >= 0 ? Day.Patients[pid] : null;
@@ -23,44 +47,24 @@
         bool borrowed = p != null && !Ctx.Owns[p.Team][r];
         <g class="@cls">
             <title>@Tip(r, s, p, pid)</title>
-            <rect x="@F(x)" y="@y" width="@F(tw)" height="150" rx="9" />
-            <g><text x="@F(x + 10)" y="@(y + 32)" class="rn">@Ctx.RoomIds[r].TrimStart('R')</text></g>
-            <g><text x="@F(x + 10)" y="@(y + 54)" class="rs">@Label(s)</text></g>
+            <rect x="@F(x)" y="@F(y)" width="@F(w)" height="@F(RoomH)" rx="8" />
+            <g><text x="@F(x + 9)" y="@F(y + 28)" class="rn">@Ctx.RoomIds[r].TrimStart('R')</text></g>
+            <g><text x="@F(x + 46)" y="@F(y + 22)" class="rs">@Label(s)</text></g>
             @if (p != null)
             {
-                <circle cx="@F(x + 20)" cy="@(y + 78)" r="11" fill="@AppState.TeamColor(p.Team)" class="chip" />
-                <g><text x="@F(x + 20)" y="@(y + 82.5)" text-anchor="middle" class="chip-t">@cfg.Teams[p.Team].Name</text></g>
-                <g><text x="@F(x + 37)" y="@(y + 82)" class="rd">@(Minute - Result.Outcomes[pid].RoomedAt)m</text></g>
-                @if (borrowed)
-                {
-                    <g><text x="@F(x + 10)" y="@(y + 106)" class="rb">borrowed</text></g>
-                }
+                <circle cx="@F(x + w - 16)" cy="@F(y + RoomH - 17)" r="10.5" fill="@AppState.TeamColor(p.Team)" class="chip" />
+                <g><text x="@F(x + w - 16)" y="@F(y + RoomH - 12.5)" text-anchor="middle" class="chip-t">@cfg.Teams[p.Team].Name</text></g>
+                <g><text x="@F(x + 46)" y="@F(y + 40)" class="rd">@(Minute - Result.Outcomes[pid].RoomedAt) min@(borrowed ? " · borrowed" : "")</text></g>
             }
             else if (s == RoomStatus.Free || s == RoomStatus.OutOfService)
             {
-                <g><text x="@F(x + 10)" y="@(y + 82)" class="rd">@OwnerLabel(r)</text></g>
+                <g><text x="@F(x + 46)" y="@F(y + 40)" class="rd">@OwnerLabel(r)</text></g>
             }
             @if (Ctx.RoomEquip[r] != 0)
             {
-                <g><text x="@F(x + 10)" y="@(y + 138)" class="re">@EquipShort(Ctx.RoomEquip[r])</text></g>
+                <g><text x="@F(x + 9)" y="@F(y + 58)" class="re">@EquipShort(Ctx.RoomEquip[r])</text></g>
             }
         </g>
-    }
-    <rect x="10" y="168" width="980" height="84" rx="9" class="hall" />
-    @{
-        var desks = cfg.Teams.Select((t, i) => (label: $"Team {t.Name} desk", color: AppState.TeamColor(i))).ToList();
-        desks.Insert(desks.Count / 2, ("Front desk · lobby", ""));
-        double dw = 980.0 / desks.Count;
-    }
-    @for (int i = 0; i < desks.Count; i++)
-    {
-        var (label, color) = desks[i];
-        double cx = 10 + dw * i + dw / 2;
-        if (color != "")
-        {
-            <circle cx="@F(cx - 52)" cy="210" r="6" fill="@color" />
-        }
-        <g><text x="@F(cx + (color != "" ? 6 : 0))" y="215" text-anchor="middle" class="desk">@label</text></g>
     }
 </svg>
 
@@ -69,7 +73,26 @@
     [Parameter, EditorRequired] public Day Day { get; set; } = null!;
     [Parameter, EditorRequired] public DayResult Result { get; set; } = null!;
     [Parameter] public int Minute { get; set; }
-    const double Gap = 8;
+    const double Pad = 10, Gap = 6, SideW = 132, TeamW = 92, RoomW = 170, RoomH = 66, Corridor = 20, HallGap = 12;
+    const double HallH = 2 * RoomH + Corridor + 8;
+    const double HallX = Pad + SideW + 12;
+    const double Width = HallX + 3 * RoomW + 2 * Gap + 12 + TeamW + Pad;
+    const int FirstHalls = 3;
+
+    /// <summary>Rooms 1 to 18 fill three hallways (three rooms per side, left to right from the top), the next two sit
+    /// between the front desks, and any extra rooms start another hallway.</summary>
+    static (double X, double Y, double W) Place(int k, double height, int count)
+    {
+        int first = FirstHalls * 6;
+        if (k >= first && k < first + 2)
+        {
+            double mid = height / 2 + (count == first + 1 ? -RoomH / 2 : k == first ? -RoomH - Gap / 2 : Gap / 2);
+            return (Pad, mid, SideW);
+        }
+        int n = k < first ? k : k - 2, hall = n / 6, inHall = n % 6;
+        double y = Pad + hall * (HallH + HallGap) + (inHall < 3 ? 0 : RoomH + Corridor + 8);
+        return (HallX + inHall % 3 * (RoomW + Gap), y, RoomW);
+    }
 
     static string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 

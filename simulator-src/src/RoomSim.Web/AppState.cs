@@ -10,8 +10,8 @@ public sealed class AppState
     /// <summary>Key of the preset last loaded; null once settings are edited or pasted.</summary>
     public string? ScenarioKey { get; private set; } = Presets.Scenarios[0].Key;
     /// <summary>Minute the time-lapse should jump to on its next build (set when a scenario is opened to watch).</summary>
-    public int? PendingFocus { get; set; }
-    public string Tab { get; private set; } = "scenarios";
+    public int? PendingFocus { get; set; } = Presets.Scenarios[0].Focus;
+    public string Tab { get; private set; } = "timelapse";
     public void GoTo(string tab) { Tab = tab; Changed?.Invoke(); }
     public Presets.Scenario? Scenario => ScenarioKey == null ? null : Presets.Scenarios.FirstOrDefault(s => s.Key == ScenarioKey);
     public Dictionary<string, RunResult>? ScenarioMatrix; public int ScenarioMatrixDays;
@@ -57,8 +57,8 @@ public sealed class AppState
     {
         Policy.Dedicated => "#257de0",
         Policy.StaticPriority => "#f47230",
-        Policy.Scored => "#00b894",
-        _ => "#f2a600",
+        Policy.Scored => "#f2a600",
+        _ => "#00b894",
     };
 
     public static string Clock(int minuteOfDay)

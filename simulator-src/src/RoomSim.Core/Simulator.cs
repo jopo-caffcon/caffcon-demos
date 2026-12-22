@@ -362,7 +362,9 @@ public static class Simulator
             {
                 var q = pats[u];
                 if (q.Sched > horizon) break;
-                if (u == self || q.Sched < now || q.Sched >= doneBy || (q.Equip & e) == 0) continue;
+                // An overdue patient still needs the room: skip only those who are over 30 minutes late and not here yet.
+                bool longGone = q.Sched < now && !(state[u] == PState.Lobby || q.Sched >= now - 30);
+                if (u == self || longGone || q.Sched >= doneBy || (q.Equip & e) == 0) continue;
                 if (state[u] != PState.Pending && state[u] != PState.Lobby) continue;
                 need += pShow;
             }

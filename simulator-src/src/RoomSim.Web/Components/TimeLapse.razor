@@ -2,12 +2,16 @@
 @inject AppState S
 
 <section class="band">
-    <div class="tl-head">
-        <div>
-            <h2>One simulated clinic day, minute by minute</h2>
-            <p class="sub">The same patients, arrivals and visit lengths run under @(compare ? "two room assignment policies" : "one policy"). Hover a room for details.</p>
-        </div>
+    <h2>The same clinic day, two ways of assigning rooms</h2>
+
+    <div class="sits" role="group" aria-label="Situations">
+        @foreach (var sc in Presets.Situations)
+        {
+            <button type="button" class="sit @(S.ScenarioKey == sc.Key ? "on" : "")" aria-pressed="@(S.ScenarioKey == sc.Key ? "true" : "false")" @onclick="() => Pick(sc.Key)"><b>@sc.Number</b>@sc.Name</button>
+        }
     </div>
+
+    <p class="watch">@(S.Scenario?.Description ?? "Your own settings: " + S.ScenarioName + ".")</p>
 
     @if (errors.Count > 0)
     {
@@ -15,18 +19,6 @@
     }
     else if (resA != null)
     {
-        <div class="scen-pick">
-            <label class="ctl">Situation
-                <select value="@(S.ScenarioKey ?? CustomKey)" @onchange="PickScenario">
-                    @if (S.ScenarioKey == null) { <option value="@CustomKey">@S.ScenarioName</option> }
-                    @foreach (var sc in Presets.Scenarios) { <option value="@sc.Key">@(sc.Number > 0 ? sc.Number + ". " : "What-if: ")@sc.Name</option> }
-                </select>
-            </label>
-            @if (S.Scenario is { } cur)
-            {
-                <p class="watch"><b>@cur.Description</b> @cur.Watch</p>
-            }
-        </div>
         <div class="controls">
             <button type="button" class="btn primary play" @onclick="TogglePlay" aria-label="@(playing ? "Pause" : "Play")">@(playing ? "Pause" : "Play")</button>
             <label class="ctl">Speed
@@ -50,32 +42,30 @@
                 <input type="number" min="1" max="9999" value="@(dayIndex + 1)" @onchange="SetDay" />
             </label>
             <button type="button" class="btn ghost" @onclick="NextDay">Another day</button>
-            <label class="ctl">@(compare ? "Top floor" : "Policy")
+            <label class="ctl">Method
                 <select value="@polA" @onchange="e => { polA = Enum.Parse<Policy>(e.Value!.ToString()!); Build(); }">
                     @foreach (var p in PolicyInfo.All) { <option value="@p">@PolicyInfo.Label(p)</option> }
                 </select>
             </label>
-            <label class="ctl check"><input type="checkbox" checked="@compare" @onchange="e => { compare = (bool)e.Value!; Build(); }" /> Compare</label>
+            <label class="ctl check"><input type="checkbox" checked="@compare" @onchange="e => { compare = (bool)e.Value!; Build(); }" /> Compare two</label>
             @if (compare)
             {
-                <label class="ctl">Bottom floor
+                <label class="ctl">Compared with
                     <select value="@polB" @onchange="e => { polB = Enum.Parse<Policy>(e.Value!.ToString()!); Build(); }">
                         @foreach (var p in PolicyInfo.All) { <option value="@p">@PolicyInfo.Label(p)</option> }
                     </select>
                 </label>
             }
-        </div>
-        <p class="dayinfo">Day @(dayIndex + 1): @day!.Providers.Count providers working, @resA.Scheduled booked, @resA.NoShows no-shows, @resA.WalkIns walk-ins, visits running @day.Overrun.ToString("0.00")× their usual length.</p>
-
-        <div class="legend rooms">
-            <span><i class="sw ok"></i>Ready</span>
-            <span><i class="sw oc"></i>Patient in room (intake, with provider, wrap-up)</span>
-            <span><i class="sw wt"></i>Waiting: roomed, provider not there yet</span>
-            <span><i class="sw cl"></i>Cleaning</span>
-            <span><i class="sw os"></i>Closed today</span>
-            <span>“borrowed” = room owned by another team</span>
+            <label class="ctl">What if
+                <select value="@(S.Scenario is { Number: 0 } wi ? wi.Key : NoneKey)" @onchange="PickScenario">
+                    <option value="@NoneKey">Choose a change…</option>
+                    @foreach (var sc in Presets.Scenarios.Where(x => x.Number == 0)) { <option value="@sc.Key">@sc.Name</option> }
+                </select>
+            </label>
         </div>
 
+
+        <div class="floors @(compare ? "two" : "")">
         @foreach (var (pol, res) in Floors())
         {
             var k = Kpis(res);
@@ -84,11 +74,8 @@
                     <h3><i class="pdot" style="background:@AppState.PolicyColor(pol)"></i>@PolicyInfo.Label(pol)</h3>
                     <div class="kpis">
                         <div class="kpi-main"><b>@k.util</b><span>utilization so far</span></div>
-                        <div class="kpi-main"><b>@k.p90</b><span>90th pct wait for a room so far</span></div>
-                        <div><b>@k.inUse / @ctx!.RoomCount</b><span>rooms with a patient</span></div>
-                        <div><b>@k.waiting</b><span>waiting past appt time</span></div>
-                        <div><b>@k.longest</b><span>longest wait now</span></div>
-                        <div><b>@k.done</b><span>visits done</span></div>
+                        <div class="kpi-main"><b>@k.p90</b><span>wait for a room, 90th percentile</span></div>
+                        <div class="kpi-main"><b>@k.waiting</b><span>patients waiting now</span></div>
                     </div>
                 </div>
                 <FloorMap Ctx="ctx" Day="day" Result="res" Minute="(int)minute" />
@@ -101,13 +88,23 @@
                         var p = day.Patients[pid];
                         int w = (int)minute - Math.Max(p.Sched, p.Arrival ?? p.Sched);
                         <span class="@(w >= 15 ? LateCls : PtCls)" title="@PtTitle(pid)">
-                            <i style="background:@AppState.TeamColor(p.Team)"></i>@ctx.Cfg.Teams[p.Team].Name · @WaitText(w)@(p.Equip != 0 ? Star : null)
+                            <i style="background:@AppState.TeamColor(p.Team)"></i>@ctx!.Cfg.Teams[p.Team].Name · @WaitText(w)@(p.Equip != 0 ? Star : null)
                         </span>
                     }
                 </div>
             </div>
         }
-        <p class="muted small">★ needs special equipment. Waits count from the later of arrival and appointment time.</p>
+        </div>
+        <div class="legend rooms">
+            <span><i class="sw ok"></i>Ready</span>
+            <span><i class="sw oc"></i>Patient in room</span>
+            <span><i class="sw wt"></i>In a room, waiting for the provider</span>
+            <span><i class="sw cl"></i>Cleaning</span>
+            <span><i class="sw os"></i>Closed today</span>
+            <span>“Borrowed” is a room another team owns</span>
+        </div>
+        <p class="muted small">90th percentile: 9 in 10 patients wait this long or less. ★ needs special equipment. The floor layout is a sketch to be confirmed.</p>
+        <p class="dayinfo">Day @(dayIndex + 1): @day!.Providers.Count providers working, @resA.Scheduled booked, @resA.NoShows no-shows, @resA.WalkIns walk-ins, visits running @day.Overrun.ToString("0.00")× their usual length.</p>
 
         <h3 class="h3">Rooms with a patient through the day</h3>
         <LineChart Data="BusySeries()" XMin="start" XMax="end" YMin="0" YMax="ctx!.RoomCount"
@@ -147,16 +144,14 @@
         ("Visits completed", r => r.Visits.ToString()),
         ("Wait for a room, 90th percentile (min)", r => r.WaitRoomP90.ToString("0")),
         ("Wait to see provider, 90th percentile (min)", r => r.WaitProviderP90.ToString("0")),
-        ("Special-equipment patient waited behind a routine visit (min)", r => r.SpecialRoomBlockedMin.ToString()),
-        ("Free room idle while a patient waited (min)", r => r.IdleWhileWaitingMin.ToString()),
-        ("Last patient out, minutes after close", r => r.LastOutAfterClose.ToString()),
     };
 
-    const string CustomKey = "__custom";
+    const string NoneKey = "";
     protected override void OnInitialized() { S.Changed += OnSettings; minute = S.Config.Clinic.OpenMin; Build(); }
-    void PickScenario(ChangeEventArgs e)
+    void PickScenario(ChangeEventArgs e) => Pick(e.Value?.ToString());
+    void Pick(string? key)
     {
-        var sc = Presets.Scenarios.FirstOrDefault(x => x.Key == e.Value?.ToString());
+        var sc = Presets.Scenarios.FirstOrDefault(x => x.Key == key);
         if (sc == null) return;
         playing = false;
         S.PendingFocus = sc.Focus;
@@ -211,19 +206,18 @@
             if (m >= start && m <= end) yield return m;
     }
 
-    (int inUse, string util, string p90, int waiting, string longest, int done) Kpis(DayResult r)
+    (string util, string p90, int waiting) Kpis(DayResult r)
     {
         var tl = r.Timeline!; int i = tl.Index((int)minute); int m = (int)minute;
-        int inUse = tl.Status[i].Count(s => s is not RoomStatus.Free and not RoomStatus.Cleaning);
         int sched = 0; var c = S.Config.Clinic;
         for (int t = c.OpenMin; t <= Math.Min(m, c.CloseMin - 1); t++) if (c.IsScheduled(t)) sched++;
         string util = sched == 0 ? "–" : (tl.CumPatientMinutes[i] / (double)(sched * ctx!.RoomCount)).ToString("0%");
-        int waiting = 0, longest = 0;
+        int waiting = 0;
         foreach (var pid in tl.Lobby[i])
         {
             var p = day!.Patients[pid];
             int w = m - Math.Max(p.Sched, p.Arrival ?? p.Sched);
-            if (w >= 0) { waiting++; longest = Math.Max(longest, w); }
+            if (w >= 0) waiting++;
         }
         var waits = new List<int>();
         for (int j = 0; j < r.Outcomes.Length && j < day!.Patients.Count; j++)
@@ -235,7 +229,7 @@
             else if (arr <= m && from <= m) waits.Add(m - from);   // still in the lobby: count the wait so far
         }
         string p90 = waits.Count == 0 ? "–" : Stats.Pct(waits, 90).ToString("0") + " min";
-        return (inUse, util, p90, waiting, waiting == 0 ? "–" : longest + " min", tl.VisitsDone[i]);
+        return (util, p90, waiting);
     }
 
     List<LineChart.Series> BusySeries() => Floors().Select(f =>

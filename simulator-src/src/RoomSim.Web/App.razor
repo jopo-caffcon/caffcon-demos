@@ -4,8 +4,7 @@
 <header class="top">
     <div class="top-in">
         <div class="brand">
-            <h1>Exam room simulator</h1>
-            <span class="proto">Prototype · placeholder data</span>
+            <h1>Room simulator</h1>
         </div>
         <nav class="tabs" aria-label="Sections">
             @foreach (var (key, label) in Tabs)
@@ -16,13 +15,11 @@
     </div>
 </header>
 <div class="scen-bar">
-    <span>Settings: <b>@S.ScenarioName</b> · @S.Config.Rooms.Count rooms · @S.Config.Teams.Count teams · @S.Config.Teams.Sum(t => t.Providers) providers</span>
-    <span class="ph-note">Every number here is invented for testing. Not findings about Nemours until real data replaces it.</span>
+    <span>Showing: <b>@S.ScenarioName</b> · @S.Config.Rooms.Count rooms · @S.Config.Teams.Count teams · @S.Config.Teams.Sum(t => t.Providers) providers</span>
 </div>
-<main>
+<main class="@(S.Tab == "timelapse" ? "wide" : "")">
     @switch (S.Tab)
     {
-        case "scenarios": <ScenariosView /> break;
         case "timelapse": <TimeLapse /> break;
         case "reports": <ReportsView /> break;
         case "rooms": <RoomsView /> break;
@@ -31,11 +28,12 @@
         case "about": <AboutView /> break;
     }
 </main>
+<footer class="foot">All data here is made up for the demo. Real clinic data replaces it later.</footer>
 
 @code {
     static readonly (string, string)[] Tabs =
     {
-        ("scenarios", "Scenarios"), ("rooms", "Rooms needed"), ("timelapse", "Time-lapse"), ("reports", "Reports"), ("invest", "Bang for buck"),
+        ("timelapse", "Time-lapse"), ("rooms", "Rooms needed"), ("reports", "Reports"), ("invest", "Bang for buck"),
         ("settings", "Settings"), ("about", "How it works"),
     };
     protected override void OnInitialized() => S.Changed += Refresh;

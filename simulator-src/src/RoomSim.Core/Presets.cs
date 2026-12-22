@@ -3,9 +3,9 @@ namespace RoomSim.Core;
 /// <summary>Built-in placeholder clinic and what-if scenarios. Ported from the earlier prototype's config.json and scenarios/.</summary>
 public static class Presets
 {
-    /// <summary>A named setup. Watch = what to look for when demoing it; Focus = minute of day the time-lapse jumps to.</summary>
+    /// <summary>A named setup. Focus = minute of day the time-lapse jumps to.</summary>
     public sealed record Scenario(string Key, string Name, string Description, Action<SimConfig> Apply,
-        string Group = "What-if", string Watch = "", int Focus = 600, int Number = 0);
+        string Group = "What-if", int Focus = 600, int Number = 0);
 
     public static IEnumerable<Scenario> Situations => Scenarios.Where(s => s.Group == "Situation");
 
@@ -80,29 +80,29 @@ public static class Presets
     public static readonly Scenario[] Scenarios =
     {
         new("typical", "Typical morning", "An ordinary day: 20 rooms, 5 teams, 12 providers, normal lateness and no-shows.", _ => { },
-            "Situation", "Most rooms turn over smoothly. Watch team A's procedure patients wait for rooms 1 and 2 on the magnet board, while recommender v2 keeps those rooms free for them.", 570, 1),
+            "Situation", 670, 1),
         new("walkin_surge", "Walk-in surge", "Walk-ins arrive 6 times faster than usual between 9 and 11 am.", c =>
         {
             c.DayVariation.WalkinSurgeMultiplier = 6;
             c.DayVariation.WalkinSurgeStart = new(9, 0); c.DayVariation.WalkinSurgeEnd = new(11, 0);
-        }, "Situation", "The lobby fills from 9 am. Compare how quickly each policy rooms walk-ins without delaying booked patients, and how long the backlog lasts after 11.", 615, 2),
+        }, "Situation", 615, 2),
         new("provider_late", "Provider running late", "Team A's first provider (A1) starts 45 minutes late.", c =>
         {
             c.DayVariation.LateProviderTeam = "A"; c.DayVariation.LateProviderMinutes = 45;
-        }, "Situation", "A1's patients are roomed, then sit in rooms marked Waiting with no provider. Watch team A's rooms tied up before 9 am and the knock-on waits for the rest of team A.", 515, 3),
+        }, "Situation", 515, 3),
         new("room_out", "Room out of service", "Room 6, one of the two scope rooms, is closed all day.", c =>
         {
             c.Rooms.First(r => r.Id == "R6").OutOfService = true;
-        }, "Situation", "Every scope exam now needs room 7. Watch the magnet board fill room 7 with routine visits while scope patients wait; recommender v2 holds it for them.", 600, 4),
+        }, "Situation", 880, 4),
         new("no_show", "High no-show day", "No-shows rise from 10% to 25% of booked patients.", c =>
         {
             c.DayVariation.NoShowProb = 0.25;
-        }, "Situation", "Rooms sit empty and utilization drops. No room policy can fix this: it is a scheduling problem (overbooking or same-day slots), not a room problem.", 600, 5),
-        new("proc_full", "Procedure rooms full", "More procedures: team A 40% of visits (usually 30%), team E 25% (usually 15%). Only rooms 1 and 2 have procedure chairs.", c =>
+        }, "Situation", 870, 5),
+        new("proc_full", "Procedure rooms full", "Teams A and E see more procedures than usual. Procedure patients queue for rooms 1 and 2 while other rooms sit free.", c =>
         {
             c.Team("A").VisitTypes.First(v => v.Name == "procedure").Prob = 0.40; c.Team("A").VisitTypes.First(v => v.Name == "follow_up").Prob = 0.60;
             c.Team("E").VisitTypes.First(v => v.Name == "procedure").Prob = 0.25; c.Team("E").VisitTypes.First(v => v.Name == "follow_up").Prob = 0.75;
-        }, "Situation", "Procedure patients queue for rooms 1 and 2 while other rooms sit free. No policy fixes a true equipment shortage: try Bang for buck, where converting a standard room is the cheap fix.", 630, 6),
+        }, "Situation", 630, 6),
         new("rough_day", "Rough days", "More late patients, longer visits, more providers pulled away.", c =>
         {
             c.DayVariation.LateProb = 0.35; c.DayVariation.LateMean = 18;

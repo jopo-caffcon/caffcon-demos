@@ -150,6 +150,44 @@ public class ScenarioTests
     }
 }
 
+public class HoldTests
+{
+    /// <summary>Team A's 9:00 procedure patient is still in the lobby at 9:10 because their provider already has one roomed patient waiting.
+    /// Team B owns the only procedure room; its routine patient must go to the standard room so the procedure room stays free.</summary>
+    [Fact]
+    public void OverduePatientInLobbyStillHoldsTheirRoom()
+    {
+        var cfg = Presets.Baseline();
+        cfg.Clinic.RoomedPerProviderCap = 1;
+        cfg.PolicyParams.WeightScarcity = 0;     // leave only the hold to keep the room free
+        cfg.Rooms = new()
+        {
+            new RoomDef { Id = "R1", Pos = 1 },
+            new RoomDef { Id = "R2", Pos = 2, Equipment = { "proc_chair" } },
+            new RoomDef { Id = "R3", Pos = 3 },
+            new RoomDef { Id = "R4", Pos = 4 },
+        };
+        cfg.Teams = cfg.Teams.Take(2).ToList();
+        cfg.Teams[0].OwnRooms = new() { "R1" }; cfg.Teams[1].OwnRooms = new() { "R2" };
+        foreach (var t in cfg.Teams) t.PriorityList = new();
+        var ctx = new SimContext(cfg);
+        ulong chair = ctx.Mask("proc_chair");
+        Patient P(int id, int team, int sched, ulong equip, int exam) => new()
+        {
+            Id = id, Team = team, Provider = team, VisitType = equip == 0 ? "follow_up" : "procedure", Sched = sched, Arrival = sched, Equip = equip, Intake = 5, Exam = exam, Wrap = 2,
+        };
+        var day = new Day { Overrun = 1 };
+        foreach (var (name, team) in new[] { ("A1", 0), ("B1", 1) }) day.Providers.Add(new ProviderDay { Name = name, Team = team, Sessions = { (480, 720), (780, 1020) } });
+        day.Patients.Add(P(0, 0, 510, 0, 60));       // with A1 until about 9:37
+        day.Patients.Add(P(1, 0, 520, 0, 10));       // roomed and waiting for A1, which fills A1's limit of one
+        day.Patients.Add(P(2, 0, 540, chair, 10));   // overdue in the lobby from 9:00
+        day.Patients.Add(P(3, 1, 550, 0, 60));       // routine patient of the team that owns the procedure room
+        var res = Simulator.Run(ctx, day, Policy.Lookahead, 1);
+        Assert.NotEqual("R2", ctx.RoomIds[res.Outcomes[3].Room]);
+        Assert.Equal("R2", ctx.RoomIds[res.Outcomes[2].Room]);
+    }
+}
+
 public class RoomsNeededTests
 {
     [Fact]

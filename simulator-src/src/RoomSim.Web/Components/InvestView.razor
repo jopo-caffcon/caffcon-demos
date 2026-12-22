@@ -1,11 +1,11 @@
 @inject AppState S
 
 <section class="band">
-    <h2>Bang for buck: which small change is worth the most?</h2>
-    <p class="sub">Each change is tested on its own against the same simulated days, then ranked by yearly net value. All costs and dollar values are placeholders until Nemours finance supplies real ones.</p>
+    <h2>Bang for buck: which change helps the most?</h2>
+    <p class="sub">Tests each change by itself on the same simulated days. Dollar figures are samples until the clinic supplies its own.</p>
     <RunBar Running="running" Progress="progress" ProgressText="@label" OnRun="Run"
-            Stale="@(res != null && S.InvestVersion != S.SettingsVersion)" RunLabel="@(res == null ? "Rank investments" : "Rank again")">
-        <label class="ctl">Policy in use
+            Stale="@(res != null && S.InvestVersion != S.SettingsVersion)" RunLabel="@(res == null ? "Test the options" : "Run again")">
+        <label class="ctl">Method in use
             <select @bind="policy">
                 @foreach (var p in PolicyInfo.All) { <option value="@p">@PolicyInfo.Short(p)</option> }
             </select>
@@ -14,38 +14,41 @@
     </RunBar>
     @if (error != "") { <div class="warn">@error</div> }
 
-    <details class="assume">
-        <summary>Costs and values used (placeholders, editable)</summary>
-        @{ var inv = S.Config.Investment; }
-        <div class="grid-form">
-            <Num Label="Clinic days per year" Value="inv.ClinicDaysPerYear" Set="v => { inv.ClinicDaysPerYear = (int)v; Edited(); }" />
-            <Num Label="New room build cost ($)" Value="inv.NewRoomCost" Set="v => { inv.NewRoomCost = v; Edited(); }" Step="1000" />
-            <Num Label="Room useful life (years)" Value="inv.RoomYears" Set="v => { inv.RoomYears = (int)v; Edited(); }" />
-            <Num Label="Equipment useful life (years)" Value="inv.EquipmentYears" Set="v => { inv.EquipmentYears = (int)v; Edited(); }" />
-            <Num Label="Provider cost per year ($)" Value="inv.ProviderPerYear" Set="v => { inv.ProviderPerYear = v; Edited(); }" Step="1000" />
-            @foreach (var e in S.Config.Rooms.SelectMany(r => r.Equipment).Distinct().OrderBy(x => x))
-            {
-                var key = e;
-                <Num Label="@($"Fit-out cost: {Investments.Pretty(key)} ($)")" Value="inv.CostOf(key)" Set="v => { inv.EquipmentCost[key] = v; Edited(); }" Step="1000" />
-            }
-            <Num Label="Value of one extra visit ($)" Value="inv.ValuePerVisit" Set="v => { inv.ValuePerVisit = v; Edited(); }" />
-            <Num Label="Value of one patient wait hour saved ($)" Value="inv.ValuePerPatientWaitHour" Set="v => { inv.ValuePerPatientWaitHour = v; Edited(); }" />
-            <Num Label="Overtime cost per staff hour ($)" Value="inv.ValuePerOvertimeStaffHour" Set="v => { inv.ValuePerOvertimeStaffHour = v; Edited(); }" />
-            <Num Label="Staff kept late when the clinic runs over" Value="inv.StaffKeptLate" Set="v => { inv.StaffKeptLate = (int)v; Edited(); }" />
-        </div>
-        <p class="muted small">Yearly value = clinic days × (extra visits × value per visit + wait hours saved × value per wait hour + overtime hours saved × staff kept late × overtime cost). Net = value − yearly cost (rooms and equipment spread over their useful life; providers per year).</p>
-    </details>
-
     @if (res is null)
     {
-        <div class="empty">Rank the options to see which changes pay back. With 40 days per option this takes about 10 seconds.</div>
+        <div class="empty">Shows how each change affects waits, visits and cost. Takes about 10 seconds.</div>
     }
     else
     {
         var b = res.Baseline;
         double maxAbs = Math.Max(1, res.Rows.Max(x => Math.Abs(x.YearlyNet)));
-        <p class="finding">Starting point (@PolicyInfo.Short(res.Policy), @res.Days days): @b.Visits.ToString("0") visits a day, 90th percentile wait for a room @b.WaitRoomP90.ToString("0") min, last patient out @b.LastOutAfterClose.ToString("0") min after close. Top option: <b>@res.Rows[0].Name</b>, @AppState.Money(res.Rows[0].YearlyNet) net a year (placeholder dollars).</p>
-        <h3 class="h3">Yearly net value by option</h3>
+        var bestWait = res.Rows.MinBy(x => x.P90WaitChange)!; var bestVisits = res.Rows.MaxBy(x => x.VisitsPerDayChange)!;
+        <p class="finding">
+            Biggest cut in waits: <b>@bestWait.Name</b>, @Reports.S(bestWait.P90WaitChange, 0) min on a @b.WaitRoomP90.ToString("0") min wait.
+            Most added visits: <b>@bestVisits.Name</b>, @Reports.S(bestVisits.VisitsPerDayChange) a day on @b.Visits.ToString("0").
+        </p>
+        <h3 class="h3">What each change does</h3>
+        <div class="scroll">
+            <table class="tbl">
+                <thead><tr><th>Option</th><th class="num">Wait for a room, 90th percentile (min)</th><th class="num">Visits / day</th><th class="num">Last patient out (min)</th><th class="num">Utilization</th><th class="num">Upfront</th><th class="num">Yearly net</th></tr></thead>
+                <tbody>
+                    @foreach (var x in res.Rows)
+                    {
+                        <tr>
+                            <td>@x.Name</td>
+                            <td class="num"><b>@Reports.S(x.P90WaitChange, 0)</b></td>
+                            <td class="num"><b>@Reports.S(x.VisitsPerDayChange)</b></td>
+                            <td class="num">@Reports.S(x.LastOutChange, 0)</td>
+                            <td class="num">@Reports.S(x.UtilChange * 100, 1) pts</td>
+                            <td class="num">@AppState.Money(x.Upfront)</td>
+                            <td class="num">@AppState.Money(x.YearlyNet)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="muted small">A minus on waits or last patient out is an improvement. Small differences between options are noise.</p>
+        <h3 class="h3">Yearly net value, sample dollars</h3>
         <div class="div-bars">
             @foreach (var x in res.Rows)
             {
@@ -67,30 +70,30 @@
                 </div>
             }
         </div>
-        <div class="scroll">
-            <table class="tbl">
-                <thead><tr><th>Option</th><th class="num">Upfront</th><th class="num">Yearly cost</th><th class="num">Visits / day</th><th class="num">p90 wait (min)</th><th class="num">Last out (min)</th><th class="num">Utilization</th><th class="num">Yearly value</th><th class="num">Yearly net</th></tr></thead>
-                <tbody>
-                    @foreach (var x in res.Rows)
-                    {
-                        <tr>
-                            <td>@x.Name</td>
-                            <td class="num">@AppState.Money(x.Upfront)</td>
-                            <td class="num">@AppState.Money(x.YearlyCost)</td>
-                            <td class="num">@Reports.S(x.VisitsPerDayChange)</td>
-                            <td class="num">@Reports.S(x.P90WaitChange, 0)</td>
-                            <td class="num">@Reports.S(x.LastOutChange, 0)</td>
-                            <td class="num">@Reports.S(x.UtilChange * 100, 1) pts</td>
-                            <td class="num">@AppState.Money(x.YearlyValue)</td>
-                            <td class="num"><b>@AppState.Money(x.YearlyNet)</b></td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-        <p class="muted small">Changes are against the starting point. Negative wait and last-out numbers are improvements. Results from few days are noisy: small differences between options are not meaningful.</p>
         <CopyButtons Label="ranking CSV" FileName="room-sim-investments.csv" Text="() => Reports.InvestmentsCsv(res)" />
     }
+
+    <details class="assume">
+        <summary>Sample costs and values (editable)</summary>
+        @{ var inv = S.Config.Investment; }
+        <div class="grid-form">
+            <Num Label="Clinic days per year" Value="inv.ClinicDaysPerYear" Set="v => { inv.ClinicDaysPerYear = (int)v; Edited(); }" />
+            <Num Label="New room build cost ($)" Value="inv.NewRoomCost" Set="v => { inv.NewRoomCost = v; Edited(); }" Step="1000" />
+            <Num Label="Room useful life (years)" Value="inv.RoomYears" Set="v => { inv.RoomYears = (int)v; Edited(); }" />
+            <Num Label="Equipment useful life (years)" Value="inv.EquipmentYears" Set="v => { inv.EquipmentYears = (int)v; Edited(); }" />
+            <Num Label="Provider cost per year ($)" Value="inv.ProviderPerYear" Set="v => { inv.ProviderPerYear = v; Edited(); }" Step="1000" />
+            @foreach (var e in S.Config.Rooms.SelectMany(r => r.Equipment).Distinct().OrderBy(x => x))
+            {
+                var key = e;
+                <Num Label="@($"Fit-out cost: {Investments.Pretty(key)} ($)")" Value="inv.CostOf(key)" Set="v => { inv.EquipmentCost[key] = v; Edited(); }" Step="1000" />
+            }
+            <Num Label="Value of one extra visit ($)" Value="inv.ValuePerVisit" Set="v => { inv.ValuePerVisit = v; Edited(); }" />
+            <Num Label="Value of one patient wait hour saved ($)" Value="inv.ValuePerPatientWaitHour" Set="v => { inv.ValuePerPatientWaitHour = v; Edited(); }" />
+            <Num Label="Overtime cost per staff hour ($)" Value="inv.ValuePerOvertimeStaffHour" Set="v => { inv.ValuePerOvertimeStaffHour = v; Edited(); }" />
+            <Num Label="Staff kept late when the clinic runs over" Value="inv.StaffKeptLate" Set="v => { inv.StaffKeptLate = (int)v; Edited(); }" />
+        </div>
+        <p class="muted small">Yearly value = clinic days × (extra visits × value per visit + wait hours saved × value per wait hour + overtime hours saved × staff kept late × overtime cost). Net = value − yearly cost (rooms and equipment spread over their useful life; providers per year).</p>
+    </details>
 </section>
 
 @code {

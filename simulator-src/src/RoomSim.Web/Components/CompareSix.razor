@@ -1,28 +1,8 @@
 @inject AppState S
 
 <section class="band">
-    <h2>Six situations, two ways of assigning rooms</h2>
-    <p class="sub">Each situation is a made-up clinic day. Open one to watch today's magnet board and recommender v2 handle the same patients side by side, or compare all six at once below. All data is placeholder.</p>
-
-    <div class="scen-grid">
-        @foreach (var s in Presets.Situations)
-        {
-            bool current = S.ScenarioKey == s.Key;
-            <article class="scen @(current ? "cur" : "")">
-                <div class="scen-num">@s.Number</div>
-                <h3>@s.Name</h3>
-                <p class="scen-what">@s.Description</p>
-                <p class="scen-watch"><b>What to watch:</b> @s.Watch</p>
-                <div class="scen-act">
-                    <button type="button" class="btn primary" @onclick="() => Watch(s)">Watch it</button>
-                    <button type="button" class="btn ghost" @onclick="() => S.LoadScenario(s.Key)" disabled="@current">@(current ? "Loaded" : "Load")</button>
-                </div>
-            </article>
-        }
-    </div>
-
-    <h3 class="h3">Compare all six</h3>
-    <p class="sub">Runs every situation on the same simulated days with the magnet board and recommender v2. All 20 rooms stay open here, so utilization barely changes between methods; the <a href="#" @onclick:preventDefault @onclick='() => S.GoTo("rooms")'>Rooms needed</a> tab shows how few rooms each method needs to meet your wait and utilization targets.</p>
+    <h2>Compare all six situations</h2>
+    <p class="sub">Runs the six situations from the Time-lapse tab on the same simulated days with the magnet board and the room recommender. All 20 rooms stay open, so utilization barely changes here. The <a href="#" @onclick:preventDefault @onclick='() => S.GoTo("rooms")'>Rooms needed</a> tab shows where it does.</p>
     <RunBar Running="running" Progress="progress" ProgressText="@label" OnRun="RunAll" RunLabel="@(S.ScenarioMatrix == null ? "Compare all six" : "Run again")">
         <label class="ctl">Days per situation <input type="number" min="5" max="200" @bind="days" /></label>
     </RunBar>
@@ -32,8 +12,8 @@
     {
         double maxWait = Math.Max(10, m.Values.Max(r => r.ByPolicy.Values.Max(p => p.WaitRoomP90)));
         <div class="legend">
-            <span><i style="background:@AppState.PolicyColor(Policy.StaticPriority)"></i>Magnet board today</span>
-            <span><i style="background:@AppState.PolicyColor(Policy.Lookahead)"></i>Recommender v2</span>
+            <span><i style="background:@AppState.PolicyColor(Policy.StaticPriority)"></i>Magnet board</span>
+            <span><i style="background:@AppState.PolicyColor(Policy.Lookahead)"></i>Room recommender</span>
         </div>
         <h4 class="h4">Wait for a room, 90th percentile (minutes)</h4>
         <div class="pairs">
@@ -44,7 +24,7 @@
                     <span class="pair-lbl">@s.Number. @s.Name</span>
                     <div class="pair-bars">
                         <div class="pb" style="width:@W(a.WaitRoomP90, maxWait);background:@AppState.PolicyColor(Policy.StaticPriority)" title="Magnet board: @a.WaitRoomP90.ToString("0") min"></div>
-                        <div class="pb" style="width:@W(b.WaitRoomP90, maxWait);background:@AppState.PolicyColor(Policy.Lookahead)" title="Recommender v2: @b.WaitRoomP90.ToString("0") min"></div>
+                        <div class="pb" style="width:@W(b.WaitRoomP90, maxWait);background:@AppState.PolicyColor(Policy.Lookahead)" title="Room recommender: @b.WaitRoomP90.ToString("0") min"></div>
                     </div>
                     <span class="pair-val">@a.WaitRoomP90.ToString("0") → @b.WaitRoomP90.ToString("0")</span>
                 </div>
@@ -54,8 +34,8 @@
         <div class="scroll">
             <table class="tbl">
                 <thead>
-                    <tr><th rowspan="2">Situation</th><th class="num grp" colspan="2">Utilization</th><th class="num grp" colspan="2">p90 wait for a room (min)</th><th class="num grp" colspan="2">Special-equipment patient blocked (min)</th><th class="num grp" colspan="2">Last out after close (min)</th><th class="num" rowspan="2">Visits / day</th></tr>
-                    <tr><th class="num">Magnet</th><th class="num">v2</th><th class="num">Magnet</th><th class="num">v2</th><th class="num">Magnet</th><th class="num">v2</th><th class="num">Magnet</th><th class="num">v2</th></tr>
+                    <tr><th rowspan="2">Situation</th><th class="num grp" colspan="2">Utilization</th><th class="num grp" colspan="2">Wait for a room, 90th percentile (min)</th><th class="num grp" colspan="2">Special-equipment patient blocked (min)</th><th class="num grp" colspan="2">Last out after close (min)</th><th class="num" rowspan="2">Visits / day</th></tr>
+                    <tr><th class="num">Magnet</th><th class="num">Recommender</th><th class="num">Magnet</th><th class="num">Recommender</th><th class="num">Magnet</th><th class="num">Recommender</th><th class="num">Magnet</th><th class="num">Recommender</th></tr>
                 </thead>
                 <tbody>
                     @foreach (var s in Presets.Situations.Where(x => m.ContainsKey(x.Key)))
@@ -73,7 +53,7 @@
                 </tbody>
             </table>
         </div>
-        <p class="muted small">@S.ScenarioMatrixDays simulated days per situation, same days for both policies. Utilization = patient minutes in rooms ÷ scheduled clinic minutes, lunch excluded, rooms in service only. Placeholder data: patterns, not findings.</p>
+        <p class="muted small">@S.ScenarioMatrixDays simulated days per situation, the same days for both methods. 90th percentile: 9 in 10 patients wait this long or less.</p>
         <p class="finding">@Takeaway(m)</p>
         <CopyButtons Label="table CSV" FileName="room-sim-situations.csv" Text="() => Csv(m)" />
     }
@@ -81,13 +61,6 @@
 
 @code {
     int days = 30; bool running; double progress; string label = "", error = "";
-
-    void Watch(Presets.Scenario s)
-    {
-        S.PendingFocus = s.Focus;
-        if (S.ScenarioKey != s.Key) S.LoadScenario(s.Key);
-        S.GoTo("timelapse");
-    }
 
     async Task RunAll()
     {
@@ -119,10 +92,8 @@
             .Select(s => (s, a: m[s.Key].ByPolicy[Policy.StaticPriority], b: m[s.Key].ByPolicy[Policy.Lookahead])).ToList();
         int better = rows.Count(r => r.b.WaitRoomP90 < r.a.WaitRoomP90);
         var worst = rows.MaxBy(r => r.b.WaitRoomP90);
-        var lowUtil = rows.MinBy(r => r.b.RoomUtilMean);
-        return $"Recommender v2 cuts the 90th percentile wait in {better} of {rows.Count} situations. The hardest situation for both is {worst.s.Name.ToLowerInvariant()} " +
-               $"({worst.a.WaitRoomP90:0} vs {worst.b.WaitRoomP90:0} min), where the fix is equipment or rooms, not assignment. " +
-               $"Utilization barely changes with policy; it is lowest on the {lowUtil.s.Name.ToLowerInvariant()} ({lowUtil.b.RoomUtilMean:0%}), which is a scheduling problem.";
+        return $"The room recommender shortens the 90th percentile wait in {better} of {rows.Count} situations. The hardest one for both methods is {worst.s.Name.ToLowerInvariant()} " +
+               $"({worst.a.WaitRoomP90:0} and {worst.b.WaitRoomP90:0} min), where the limit is the number of suitable rooms, not how they are assigned.";
     }
 
     static string Csv(Dictionary<string, RunResult> m)
