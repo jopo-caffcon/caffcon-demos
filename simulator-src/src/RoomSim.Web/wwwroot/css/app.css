@@ -278,6 +278,7 @@ main.wide { max-width: 1760px; }
 @media (min-width: 1180px) { .floors.two { grid-template-columns: 1fr 1fr; } }
 .foot { max-width: 1240px; margin: 0 auto; padding: 0 max(3vw, 16px) 32px; font-size: 14px; color: var(--ink2); }
 .finding.full { max-width: none; }
+.finding-h { font-size: 22px; margin: 0 0 8px; }
 .floors .floor-top { flex-direction: column; align-items: flex-start; }
 main.wide .chart { max-width: 1240px; }
 main.wide .band { padding: 16px 20px 28px; }

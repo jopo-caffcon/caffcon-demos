@@ -23,8 +23,9 @@
         var asSet = res[Sets[1].Name];
         int allRooms = asSet.Max(p => N(p)), fewest = res.Values.SelectMany(v => v).Min(p => N(p));
         <div class="finding full">
-            <p style="margin:0 0 8px"><b>Targets: 9 in 10 @(examOnly ? "exam-room patients" : "patients") wait @resLimit min or less for a room, and @RoomWord are in use at least @resUtil% of scheduled hours</b> (@resProviders providers, @allRooms @RoomWord available@(examOnly ? "; procedure rooms and their patients left out" : "")).</p>
-            <p style="margin:0 0 8px">@Lead(allRooms)</p>
+            <h3 class="finding-h">Waits get longer as rooms close. Where is the right balance for your clinic?</h3>
+            <p class="muted small" style="margin:0 0 4px"><b>Sample data.</b> Targets: 9 in 10 @(examOnly ? "exam-room patients" : "patients") wait @resLimit min or less for a room, and @RoomWord are in use at least @resUtil% of scheduled hours (@resProviders providers, @allRooms @RoomWord available@(examOnly ? "; procedure rooms and their patients left out" : "")).</p>
+            <p class="muted small" style="margin:0 0 10px">@Lead(allRooms)</p>
             <div class="scroll">
                 <table class="tbl stack lbl">
                     <thead><tr><th>Method</th>@foreach (var a in Sets) { <th class="num">@a.Name</th> }<th class="num">Fewest rooms for the wait (as set): used, wait</th></tr></thead>
